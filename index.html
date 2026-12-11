@@ -29,7 +29,7 @@
   section { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px 22px; margin-top:22px; }
   h2 { font-size:17px; margin:0 0 8px; }
   section p, section li { color:var(--muted); font-size:15px; margin:6px 0; }
-  section ul { padding-left:20px; margin:6px 0; }
+  section ul, section ol { padding-left:22px; margin:6px 0; }
   code { background:#eef1f6; padding:1px 6px; border-radius:5px; font-size:.92em; }
   footer { text-align:center; color:var(--muted); font-size:13px; margin-top:28px; }
 </style>
@@ -74,13 +74,13 @@
   <section>
     <h2>The first time you open it</h2>
     <p>The installer isn’t signed with a paid developer certificate yet, so your computer shows a security warning once. This is expected.</p>
-    <p><b>Mac</b></p>
-    <ul>
-      <li>Open the downloaded <code>.dmg</code> and drag CHIL to Applications, then open CHIL.</li>
-      <li>macOS says it “could not verify CHIL is free of malware”. Click <b>Done</b> (not “Move to Bin”).</li>
-      <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll down to the message about CHIL, and click <b>Open Anyway</b>. Enter your Mac password, then click <b>Open</b>.</li>
-      <li>You only do this once per computer. On macOS 14 or older you can also right-click CHIL → Open → Open.</li>
-    </ul>
+    <p><b>Mac</b> — drag CHIL to Applications and open it. macOS then shows a warning:</p>
+    <ol>
+      <li>Click <b>Done</b> on that dialog. Don’t click “Move to Bin”.</li>
+      <li>Open <b>System Settings → Privacy &amp; Security</b> and scroll down to the message about CHIL.</li>
+      <li>Click <b>Open Anyway</b>, enter your Mac password, then click <b>Open</b>.</li>
+      <li>CHIL then starts, and you’ll see the licence screen. You only do this once.</li>
+    </ol>
     <p><b>Windows</b></p>
     <ul>
       <li>Run the downloaded <code>.exe</code>. If “Windows protected your PC” appears, click <b>More info → Run anyway</b>.</li>
