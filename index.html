@@ -22,6 +22,9 @@
   .card .t span { color:var(--muted); font-size:14px; }
   a.btn { background:var(--brand); color:#fff; text-decoration:none; font-weight:600; padding:10px 18px; border-radius:8px; white-space:nowrap; }
   a.btn.off { background:#c4cad6; pointer-events:none; }
+  .auth { text-align:center; margin: 0 0 22px; }
+  button.gh { background:#1d2433; color:#fff; border:0; font:600 15px inherit; padding:12px 22px; border-radius:8px; cursor:pointer; }
+  .who { color:var(--muted); font-size:14px; }
   .meta { text-align:center; color:var(--muted); font-size:14px; margin:14px 0 0; min-height:1.4em; }
   section { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px 22px; margin-top:22px; }
   h2 { font-size:17px; margin:0 0 8px; }
@@ -38,6 +41,11 @@
     <h1>Download CHIL</h1>
     <p>Video coding for impact sensor data. Runs on your own computer; nothing is uploaded.</p>
   </header>
+
+  <div class="auth" id="auth">
+    <button class="gh" id="signin" type="button">Sign in with GitHub to download</button>
+    <div class="who" id="who" hidden>Signed in as <b id="login"></b> · <a href="#" id="signout">Sign out</a></div>
+  </div>
 
   <div class="cards">
     <div class="card" id="card-mac-arm64">
@@ -72,38 +80,74 @@
     </ul>
   </section>
 
-  <footer>All releases: <a id="all" href="https://github.com/pathakswetank/chil-downloads/releases">GitHub Releases</a></footer>
+  <footer>We record the GitHub account that downloads an installer, so we know who has the app.</footer>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
 <script>
 (function () {
-  var REPO = "pathakswetank/chil-downloads";
-  var wanted = { "mac-arm64": /mac-arm64\.dmg$/i, "mac-x64": /mac-x64\.dmg$/i, "win-x64": /win-x64\.exe$/i };
+  // The key below is Supabase's public (publishable) key: it's meant to be in web pages and can't read or write anything by itself.
+  var SB_URL = "https://pfhiatnsgqyyyzgvsrxc.supabase.co";
+  var SB_KEY = "sb_publishable_naeViGuoV5TYLS-iWDqfcA_P_wFx8cx";
+  var FN = SB_URL + "/functions/v1/download";
+  var KEYS = ["mac-arm64", "mac-x64", "win-x64"];
+  var sb = supabase.createClient(SB_URL, SB_KEY);
   var meta = document.getElementById("meta");
+  var token = null;
 
-  // highlight the card that matches this computer (Apple Silicon vs Intel can't be told apart reliably)
   var ua = navigator.userAgent;
   if (/Windows/i.test(ua)) document.getElementById("card-win-x64").classList.add("primary");
   else if (/Macintosh/i.test(ua)) document.getElementById("card-mac-arm64").classList.add("primary");
 
-  fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(function (rel) {
-      var found = 0;
-      Object.keys(wanted).forEach(function (k) {
-        var a = (rel.assets || []).filter(function (x) { return wanted[k].test(x.name); })[0];
-        var btn = document.getElementById("dl-" + k);
-        if (a) {
-          btn.href = a.browser_download_url; btn.classList.remove("off"); found++;
-          btn.textContent = "Download (" + Math.round(a.size / 1048576) + " MB)";
-        } else { btn.textContent = "Not available yet"; }
-      });
-      var d = rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : "";
-      meta.textContent = found ? "Latest version " + (rel.tag_name || "") + (d ? " · released " + d : "") : "No installers are published yet. Please check back soon.";
-    })
-    .catch(function () {
-      meta.innerHTML = 'Couldn’t look up the latest version. Get it from <a href="https://github.com/' + REPO + '/releases/latest">the releases page</a>.';
+  function call(body) {
+    return fetch(FN, { method: "POST", headers: { "content-type": "application/json", apikey: SB_KEY, Authorization: "Bearer " + token }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, json: j }; }); });
+  }
+  function setButtons(on, assets, busy) {
+    KEYS.forEach(function (k) {
+      var b = document.getElementById("dl-" + k), a = assets && assets[k];
+      b.classList.toggle("off", !(on && a));
+      b.textContent = !on ? "Sign in first" : a ? "Download (" + Math.round(a.size / 1048576) + " MB)" : "Not available yet";
     });
+  }
+  setButtons(false);
+
+  document.getElementById("signin").onclick = function () {
+    sb.auth.signInWithOAuth({ provider: "github", options: { redirectTo: location.origin + location.pathname } });
+  };
+  document.getElementById("signout").onclick = function (e) { e.preventDefault(); sb.auth.signOut().then(function () { location.reload(); }); };
+
+  KEYS.forEach(function (k) {
+    document.getElementById("dl-" + k).addEventListener("click", function (e) {
+      e.preventDefault();
+      if (this.classList.contains("off") || !token) return;
+      var btn = this; btn.classList.add("off"); var old = btn.textContent; btn.textContent = "Starting…";
+      call({ action: "get", asset: k }).then(function (r) {
+        if (r.status === 200 && r.json.url) { meta.textContent = "Downloading " + r.json.name + "… check your Downloads folder."; location.href = r.json.url; }
+        else if (r.status === 429) meta.textContent = "Too many downloads in the last hour. Try again later.";
+        else meta.textContent = "Couldn’t start the download. Please try again.";
+      }).catch(function () { meta.textContent = "Couldn’t reach the server. Please try again."; })
+        .then(function () { btn.classList.remove("off"); btn.textContent = old; });
+    });
+  });
+
+  sb.auth.getSession().then(function (res) {
+    var s = res.data && res.data.session;
+    if (!s) { meta.textContent = "Sign in with your GitHub account to see the downloads."; return; }
+    token = s.access_token;
+    var m = s.user.user_metadata || {};
+    document.getElementById("signin").hidden = true;
+    document.getElementById("who").hidden = false;
+    document.getElementById("login").textContent = "@" + (m.user_name || m.preferred_username || "you");
+    meta.textContent = "Looking up the latest version…";
+    call({ action: "latest" }).then(function (r) {
+      if (r.status !== 200) { meta.textContent = r.status === 401 ? "Please sign in again." : "Couldn’t look up the latest version."; return; }
+      var assets = r.json.assets || {}, n = Object.keys(assets).length;
+      setButtons(true, assets);
+      var d = r.json.published_at ? new Date(r.json.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : "";
+      meta.textContent = n ? "Latest version " + r.json.version + (d ? " · released " + d : "") : "No installers are published yet. Please check back soon.";
+    }).catch(function () { meta.textContent = "Couldn’t reach the server. Please try again."; });
+  });
 })();
 </script>
 </body>
