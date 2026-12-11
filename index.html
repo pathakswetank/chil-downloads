@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download CHIL</title>
+<link rel="icon" href="logo.png">
+<style>
+  :root { --ink:#1d2433; --muted:#5b6475; --line:#e3e7ee; --bg:#f6f8fb; --brand:#2f7bd8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 20px 72px; }
+  header { text-align:center; margin-bottom: 36px; }
+  header img { height: 84px; }
+  h1 { font-size: 28px; margin: 18px 0 6px; }
+  header p { margin:0; color:var(--muted); }
+  .cards { display:grid; gap:14px; }
+  .card { display:flex; align-items:center; gap:16px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+  .card.primary { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(47,123,216,.12); }
+  .card .t { flex:1; }
+  .card .t b { display:block; font-size:17px; }
+  .card .t span { color:var(--muted); font-size:14px; }
+  a.btn { background:var(--brand); color:#fff; text-decoration:none; font-weight:600; padding:10px 18px; border-radius:8px; white-space:nowrap; }
+  a.btn.off { background:#c4cad6; pointer-events:none; }
+  .meta { text-align:center; color:var(--muted); font-size:14px; margin:14px 0 0; min-height:1.4em; }
+  section { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px 22px; margin-top:22px; }
+  h2 { font-size:17px; margin:0 0 8px; }
+  section p, section li { color:var(--muted); font-size:15px; margin:6px 0; }
+  section ul { padding-left:20px; margin:6px 0; }
+  code { background:#eef1f6; padding:1px 6px; border-radius:5px; font-size:.92em; }
+  footer { text-align:center; color:var(--muted); font-size:13px; margin-top:28px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="logo.png" alt="CHIL">
+    <h1>Download CHIL</h1>
+    <p>Video coding for impact sensor data. Runs on your own computer; nothing is uploaded.</p>
+  </header>
+
+  <div class="cards">
+    <div class="card" id="card-mac-arm64">
+      <div class="t"><b>macOS — Apple Silicon</b><span>M1, M2, M3, M4 Macs</span></div>
+      <a class="btn off" id="dl-mac-arm64" href="#">Download</a>
+    </div>
+    <div class="card" id="card-mac-x64">
+      <div class="t"><b>macOS — Intel</b><span>Macs from 2020 or earlier</span></div>
+      <a class="btn off" id="dl-mac-x64" href="#">Download</a>
+    </div>
+    <div class="card" id="card-win-x64">
+      <div class="t"><b>Windows</b><span>Windows 10 or 11, 64-bit</span></div>
+      <a class="btn off" id="dl-win-x64" href="#">Download</a>
+    </div>
+  </div>
+  <p class="meta" id="meta">Looking up the latest version…</p>
+
+  <section>
+    <h2>Before you install</h2>
+    <ul>
+      <li>You need a <b>licence key</b> from your administrator. Each key works on one computer.</li>
+      <li>Not sure which Mac you have? Apple menu → About This Mac. “Chip: Apple M…” means Apple Silicon; “Processor: Intel” means Intel.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>The first time you open it</h2>
+    <p>The installer isn’t signed yet, so your computer will show a security warning. This is expected.</p>
+    <ul>
+      <li><b>Mac:</b> open the downloaded <code>.dmg</code>, drag CHIL to Applications, then <b>right-click CHIL → Open → Open</b>. You only do this once.</li>
+      <li><b>Windows:</b> if SmartScreen appears, click <b>More info → Run anyway</b>.</li>
+    </ul>
+  </section>
+
+  <footer>All releases: <a id="all" href="https://github.com/pathakswetank/chil-downloads/releases">GitHub Releases</a></footer>
+</main>
+
+<script>
+(function () {
+  var REPO = "pathakswetank/chil-downloads";
+  var wanted = { "mac-arm64": /mac-arm64\.dmg$/i, "mac-x64": /mac-x64\.dmg$/i, "win-x64": /win-x64\.exe$/i };
+  var meta = document.getElementById("meta");
+
+  // highlight the card that matches this computer (Apple Silicon vs Intel can't be told apart reliably)
+  var ua = navigator.userAgent;
+  if (/Windows/i.test(ua)) document.getElementById("card-win-x64").classList.add("primary");
+  else if (/Macintosh/i.test(ua)) document.getElementById("card-mac-arm64").classList.add("primary");
+
+  fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (rel) {
+      var found = 0;
+      Object.keys(wanted).forEach(function (k) {
+        var a = (rel.assets || []).filter(function (x) { return wanted[k].test(x.name); })[0];
+        var btn = document.getElementById("dl-" + k);
+        if (a) {
+          btn.href = a.browser_download_url; btn.classList.remove("off"); found++;
+          btn.textContent = "Download (" + Math.round(a.size / 1048576) + " MB)";
+        } else { btn.textContent = "Not available yet"; }
+      });
+      var d = rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : "";
+      meta.textContent = found ? "Latest version " + (rel.tag_name || "") + (d ? " · released " + d : "") : "No installers are published yet. Please check back soon.";
+    })
+    .catch(function () {
+      meta.innerHTML = 'Couldn’t look up the latest version. Get it from <a href="https://github.com/' + REPO + '/releases/latest">the releases page</a>.';
+    });
+})();
+</script>
+</body>
+</html>
