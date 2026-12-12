@@ -38,7 +38,7 @@
 <div id="app" hidden>
 <header><div class="bar"><img src="logo.png" alt=""><b>CHIL admin</b><span class="sp"></span><span class="who" id="upd"></span>
   <button class="btn ghost" id="refresh">Refresh</button><button class="btn ghost" id="signout">Sign out</button></div>
-  <nav id="tabs"><button data-t="ov" class="on">Overview</button><button data-t="lic">Licences</button><button data-t="act">Activity</button><button data-t="dl">Downloads</button></nav></header>
+  <nav id="tabs"><button data-t="ov" class="on">Overview</button><button data-t="lic">Licences</button><button data-t="new">Create licence</button><button data-t="act">Activity</button><button data-t="dl">Downloads</button></nav></header>
 <main>
   <div id="load"><div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div>
   <div class="tab on" id="t-ov"><div class="grid" id="stats"></div>
@@ -47,6 +47,18 @@
     <div class="cols"><section class="card"><h2>Versions &amp; systems in use</h2><div id="versions"></div></section>
     <section class="card"><h2>Licence health</h2><div id="health"></div></section></div></div>
   <div class="tab" id="t-lic"><section class="card"><h2>Licences <span class="n" id="licn"></span><input class="s" id="q" placeholder="Search holder, email or key"></h2><table id="lic"></table></section></div>
+  <div class="tab" id="t-new"><section class="card" style="max-width:560px"><h2>Create a licence</h2>
+    <form id="nf" style="display:grid;gap:10px">
+      <label>Holder name<input class="s" style="width:100%;margin:4px 0 0" id="n_name" required></label>
+      <label>Email<input class="s" style="width:100%;margin:4px 0 0" id="n_email" type="email" required></label>
+      <label>Valid for<select id="n_days" class="s" style="width:100%;margin:4px 0 0"><option value="">Never expires</option><option value="30">30 days</option><option value="90">90 days</option><option value="180">6 months</option><option value="365">1 year</option><option value="730">2 years</option></select></label>
+      <label>Notes (optional)<input class="s" style="width:100%;margin:4px 0 0" id="n_notes"></label>
+      <div><button class="btn" id="n_go" type="submit">Create licence</button> <span id="n_err" style="color:var(--bad)"></span></div>
+    </form>
+    <div id="n_out" hidden style="margin-top:16px;border:1px solid var(--ok);background:var(--okbg);border-radius:10px;padding:14px">
+      <div style="color:var(--muted);font-size:12px">Activation key</div><div id="n_key" style="font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.04em;margin:2px 0 10px"></div>
+      <button class="btn ghost" id="n_copy">Copy key</button> <button class="btn ghost" id="n_copymsg">Copy message to send</button>
+    </div></section></div>
   <div class="tab" id="t-act"><section class="card"><h2>Activations &amp; checks <span class="n">last 30 days</span></h2><div id="actsum" style="margin-bottom:10px"></div><table id="act"></table></section></div>
   <div class="tab" id="t-dl"><section class="card"><h2>Downloads <span class="n">last 90 days</span></h2><table id="dl"></table></section></div>
 </main></div>
@@ -65,6 +77,23 @@
   $("refresh").onclick=load;
   $("tabs").onclick=function(e){var t=e.target.dataset&&e.target.dataset.t;if(!t)return;[].forEach.call($("tabs").children,function(b){b.classList.toggle("on",b===e.target)});[].forEach.call(document.querySelectorAll(".tab"),function(d){d.classList.toggle("on",d.id==="t-"+t)})};
   $("q").oninput=function(){drawLic()};
+  function api(body){return sb.auth.getSession().then(function(r){return fetch(SB_URL+"/functions/v1/admin-stats",{method:"POST",headers:{"content-type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+r.data.session.access_token},body:JSON.stringify(body)}).then(function(x){return x.json().then(function(j){return {status:x.status,j:j}})})})}
+  var copy=function(t,btn){navigator.clipboard.writeText(t);if(btn){var o=btn.textContent;btn.textContent="Copied";setTimeout(function(){btn.textContent=o},1200)}};
+  $("nf").onsubmit=function(e){e.preventDefault();$("n_err").textContent="";$("n_go").disabled=true;
+    api({action:"create",holder_name:$("n_name").value,holder_email:$("n_email").value,expires_in_days:Number($("n_days").value)||0,notes:$("n_notes").value}).then(function(x){
+      $("n_go").disabled=false;
+      if(x.status!==200){$("n_err").textContent=x.j.error==="bad_email"?"That email doesn't look right.":"Couldn't create the licence.";return}
+      var c=x.j.created;$("n_out").hidden=false;$("n_key").textContent=c.key;
+      $("n_copy").onclick=function(){copy(c.key,this)};
+      $("n_copymsg").onclick=function(){copy("Hi "+c.holder_name+",\n\nYour CHIL activation key is: "+c.key+"\n\nDownload CHIL: https://pathakswetank.github.io/chil-downloads/\nEnter the key when the installer asks (or the first time you open CHIL). The key works on one computer.\n",this)};
+      $("nf").reset();load();
+    }).catch(function(){$("n_go").disabled=false;$("n_err").textContent="Couldn't reach the server."})};
+  $("t-lic").onclick=function(e){var b=e.target.closest&&e.target.closest("button[data-a]");if(!b)return;var a=b.dataset.a,id=b.dataset.id,l=DATA.licenses.filter(function(x){return x.id===id})[0];
+    if(a==="copy"){copy(l.key_full,b);return}
+    var ask=a==="revoked"?"Revoke this licence? CHIL will stop opening for "+(l.holder_email||l.holder_name)+" at its next check.":a==="release"?"Let this key be activated on a different computer? The current computer will lock at its next check.":"Reinstate this licence?";
+    if(!confirm(ask))return;b.disabled=true;
+    api(a==="release"?{action:"release",id:id}:{action:"set_status",id:id,status:a}).then(function(){load()})};
+
   function load(){
     sb.auth.getSession().then(function(r){
       var s=r.data&&r.data.session; if(!s) return;
@@ -81,9 +110,9 @@
   function drawLic(){
     var q=$("q").value.trim().toLowerCase(), L=DATA.licenses.filter(function(l){return !q||(l.holder_name+" "+l.holder_email+" "+l.key).toLowerCase().indexOf(q)>-1});
     $("licn").textContent=L.length+" of "+DATA.licenses.length;
-    table("lic",["Holder","Email","Key","Status","Machine","Activated","Last seen","Expires"],L.map(function(l){
+    table("lic",["Holder","Email","Key","Status","Machine","Activated","Last seen","Expires",""],L.map(function(l){
       var exp=l.expires_at&&new Date(l.expires_at)<new Date();
-      return [esc(l.holder_name||"—"),esc(l.holder_email||"—"),esc(l.key),l.status==="active"?(exp?pill("expired","warn"):pill("active","ok")):pill(l.status,"bad"),l.machine_id?pill("in use","mute"):pill("free","warn"),ago(l.activated_at),ago(l.last_seen_at),l.expires_at?new Date(l.expires_at).toLocaleDateString():"never"]}),"No licences match.");
+      return [esc(l.holder_name||"—"),esc(l.holder_email||"—"),esc(l.key),l.status==="active"?(exp?pill("expired","warn"):pill("active","ok")):pill(l.status,"bad"),l.machine_id?pill("in use","mute"):pill("free","warn"),ago(l.activated_at),ago(l.last_seen_at),l.expires_at?new Date(l.expires_at).toLocaleDateString():"never",'<button class="btn ghost" data-a="copy" data-id="'+esc(l.id)+'">Copy key</button> '+(l.machine_id?'<button class="btn ghost" data-a="release" data-id="'+esc(l.id)+'" title="Let the key be used on a different computer">Move</button> ':"")+(l.status==="active"?'<button class="btn ghost" data-a="revoked" data-id="'+esc(l.id)+'">Revoke</button>':'<button class="btn ghost" data-a="active" data-id="'+esc(l.id)+'">Reinstate</button>')]}),"No licences match.");
   }
   var render=function(){
     var d=DATA; $("upd").textContent="Updated "+new Date(d.generated_at).toLocaleTimeString();
