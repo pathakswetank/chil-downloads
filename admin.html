@@ -85,7 +85,7 @@
       var exp=l.expires_at&&new Date(l.expires_at)<new Date();
       return [esc(l.holder_name||"—"),esc(l.holder_email||"—"),esc(l.key),l.status==="active"?(exp?pill("expired","warn"):pill("active","ok")):pill(l.status,"bad"),l.machine_id?pill("in use","mute"):pill("free","warn"),ago(l.activated_at),ago(l.last_seen_at),l.expires_at?new Date(l.expires_at).toLocaleDateString():"never"]}),"No licences match.");
   }
-  function render(){
+  var render=function(){
     var d=DATA; $("upd").textContent="Updated "+new Date(d.generated_at).toLocaleTimeString();
     var L=d.licenses, active=L.filter(function(l){return l.status==="active"}), seen7=L.filter(function(l){return l.last_seen_at&&Date.now()-new Date(l.last_seen_at)<7*864e5});
     var feat={},day={},ver={},users={},mins=0;
@@ -105,9 +105,22 @@
     drawLic();
     var res={};d.activations.forEach(function(a){res[a.result]=(res[a.result]||0)+1});
     $("actsum").innerHTML=Object.keys(res).map(function(k){return pill(k.replace(/_/g," ")+": "+res[k],k==="ok"?"ok":"bad")}).join(" ")||"";
-    table("act",["When","Key","Action","Result","IP"],d.activations.slice(0,150).map(function(a){return [ago(a.at),esc(a.key),esc(a.action),pill(a.result.replace(/_/g," "),a.result==="ok"?"ok":"bad"),esc(a.ip||"—")]}),"No activity in the last 30 days.");
+    table("act",["When","Key","Action","Result","IP","Place"],d.activations.slice(0,150).map(function(a){return [ago(a.at),esc(a.key),esc(a.action),pill(a.result.replace(/_/g," "),a.result==="ok"?"ok":"bad"),esc(a.ip||"—"),'<span class="geo" data-ip="'+esc(a.ip||"")+'">'+(a.ip?"…":"—")+'</span>']}),"No activity in the last 30 days.");
     table("dl",["When","GitHub user","Installer","Version"],d.downloads.slice(0,150).map(function(r){return [ago(r.at),esc(r.github_login),esc(r.asset),esc(r.version)]}),"No downloads yet.");
+  };
+  // Place from IP: looked up from this browser only (the admin's), cached here, never stored on the server.
+  function geo(){
+    var cache={};try{cache=JSON.parse(localStorage.getItem("geo")||"{}")}catch(e){}
+    var spans=[].slice.call(document.querySelectorAll(".geo")), ips={};
+    spans.forEach(function(s){if(s.dataset.ip)ips[s.dataset.ip]=1});
+    var list=Object.keys(ips), fill=function(){spans.forEach(function(s){var c=cache[s.dataset.ip];if(c)s.textContent=c})};
+    fill();
+    var todo=list.filter(function(ip){return !cache[ip]}).slice(0,40);
+    (function next(){var ip=todo.shift();if(!ip){try{localStorage.setItem("geo",JSON.stringify(cache))}catch(e){}return}
+      fetch("https://ipwho.is/"+encodeURIComponent(ip)).then(function(r){return r.json()}).then(function(j){
+        cache[ip]=j&&j.success?[j.city,j.region,j.country].filter(Boolean).join(", ")+(j.connection&&j.connection.org?" · "+j.connection.org:""):"unknown";fill();next()}).catch(function(){cache[ip]="unknown";fill();next()});})();
   }
+  var _render=render; render=function(){_render();geo()};
   sb.auth.getSession().then(function(r){ if(r.data&&r.data.session) load(); });
 })();
 </script></body></html>
