@@ -1,66 +1,113 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CHIL admin</title><meta name="robots" content="noindex">
+<title>CHIL admin</title><meta name="robots" content="noindex"><link rel="icon" href="logo.png">
 <style>
-  :root{--ink:#1d2433;--muted:#5b6475;--line:#e3e7ee;--bg:#f6f8fb;--brand:#2f7bd8}
-  *{box-sizing:border-box} body{margin:0;font:14px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
-  main{max-width:1100px;margin:0 auto;padding:28px 20px 60px} h1{font-size:22px;margin:0 0 4px} .sub{color:var(--muted);margin-bottom:18px}
-  .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:18px}
-  .stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px} .stat b{display:block;font-size:24px} .stat span{color:var(--muted);font-size:12px}
-  section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px;overflow:auto} h2{font-size:15px;margin:0 0 10px}
-  table{border-collapse:collapse;width:100%} th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap} th{color:var(--muted);font-weight:600;font-size:12px}
-  .bar{display:flex;align-items:center;gap:8px;margin:3px 0} .bar i{display:block;height:12px;background:var(--brand);border-radius:3px} .bar .n{width:160px;color:var(--muted)}
-  .bad{color:#b3261e} .ok{color:#1b7f3a} button{background:#1d2433;color:#fff;border:0;padding:10px 18px;border-radius:8px;font:600 14px inherit;cursor:pointer}
-  #msg{color:var(--muted)}
-</style></head><body><main>
-<h1>CHIL admin</h1><div class="sub" id="msg">Sign in with the admin GitHub account.</div>
-<button id="signin">Sign in with GitHub</button>
-<div id="out" hidden>
-  <div class="grid" id="stats"></div>
-  <section><h2>Feature use (last 90 days)</h2><div id="features"></div></section>
-  <section><h2>Active minutes per day</h2><div id="daily"></div></section>
-  <section><h2>Versions and systems in use</h2><div id="versions"></div></section>
-  <section><h2>Licences</h2><table id="lic"></table></section>
-  <section><h2>Recent activations and checks (30 days)</h2><div id="actsum"></div><table id="act"></table></section>
-  <section><h2>Downloads (90 days)</h2><table id="dl"></table></section>
-</div>
+  :root{--ink:#1d2433;--muted:#6b7385;--line:#e6e9f0;--bg:#f4f6fa;--brand:#2f7bd8;--brand2:#7aa9ec;--ok:#1b8a4a;--okbg:#e3f5ea;--bad:#c2362b;--badbg:#fdeceb;--warn:#a86b00;--warnbg:#fff3dc}
+  *{box-sizing:border-box} html,body{margin:0}
+  body{font:14px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .bar{max-width:1180px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px}
+  .bar img{height:30px} .bar b{font-size:16px} .bar .sp{flex:1} .bar .who{color:var(--muted);font-size:13px}
+  nav{max-width:1180px;margin:0 auto;padding:0 20px;display:flex;gap:2px}
+  nav button{background:none;border:0;border-bottom:2px solid transparent;padding:9px 14px;font:600 13px inherit;color:var(--muted);cursor:pointer}
+  nav button.on{color:var(--brand);border-color:var(--brand)}
+  main{max-width:1180px;margin:0 auto;padding:22px 20px 60px}
+  .btn{background:var(--ink);color:#fff;border:0;padding:9px 16px;border-radius:8px;font:600 13px inherit;cursor:pointer}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)} .btn:disabled{opacity:.5}
+  .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:18px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;position:relative;overflow:hidden}
+  .stat:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--brand))}
+  .stat b{display:block;font-size:28px;line-height:1.1} .stat span{color:var(--muted);font-size:12px} .stat small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+  .cols{display:grid;gap:16px;grid-template-columns:1fr 1fr} @media(max-width:860px){.cols{grid-template-columns:1fr}}
+  section.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px;overflow:auto}
+  h2{font-size:14px;margin:0 0 12px;display:flex;align-items:center;gap:8px} h2 .n{color:var(--muted);font-weight:400}
+  table{border-collapse:collapse;width:100%} th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;background:#fafbfd;position:sticky;top:0}
+  tr:hover td{background:#fafbfe}
+  .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600}
+  .pill.ok{background:var(--okbg);color:var(--ok)} .pill.bad{background:var(--badbg);color:var(--bad)} .pill.warn{background:var(--warnbg);color:var(--warn)} .pill.mute{background:#eef0f5;color:var(--muted)}
+  .hb{display:flex;align-items:center;gap:10px;margin:5px 0} .hb .l{width:150px;color:var(--ink);text-transform:capitalize;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hb .t{flex:1;background:#eef1f7;border-radius:6px;height:14px} .hb .t i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--brand),var(--brand2))} .hb .v{width:56px;text-align:right;color:var(--muted)}
+  .cols svg{width:100%;height:150px} .empty{color:var(--muted);padding:18px 4px;text-align:center}
+  input.s{border:1px solid var(--line);border-radius:8px;padding:7px 11px;font:13px inherit;width:240px;margin-left:auto}
+  .login{max-width:420px;margin:90px auto;text-align:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:34px 28px}
+  .login img{height:64px} .login h1{font-size:20px;margin:14px 0 4px} .login p{color:var(--muted);margin:0 0 18px}
+  .tab{display:none} .tab.on{display:block} .skel{height:70px;background:linear-gradient(90deg,#eceff5,#f7f8fb,#eceff5);background-size:200% 100%;animation:sh 1.2s infinite;border-radius:12px} @keyframes sh{to{background-position:-200% 0}}
+</style></head><body>
+<div id="login" class="login"><img src="logo.png" alt=""><h1>CHIL admin</h1><p id="lmsg">Sign in with the admin GitHub account.</p><button class="btn" id="signin">Sign in with GitHub</button></div>
+<div id="app" hidden>
+<header><div class="bar"><img src="logo.png" alt=""><b>CHIL admin</b><span class="sp"></span><span class="who" id="upd"></span>
+  <button class="btn ghost" id="refresh">Refresh</button><button class="btn ghost" id="signout">Sign out</button></div>
+  <nav id="tabs"><button data-t="ov" class="on">Overview</button><button data-t="lic">Licences</button><button data-t="act">Activity</button><button data-t="dl">Downloads</button></nav></header>
+<main>
+  <div id="load"><div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div>
+  <div class="tab on" id="t-ov"><div class="grid" id="stats"></div>
+    <div class="cols"><section class="card"><h2>Feature use <span class="n">last 90 days</span></h2><div id="features"></div></section>
+    <section class="card"><h2>Active minutes per day <span class="n">last 30 days</span></h2><div id="daily"></div></section></div>
+    <div class="cols"><section class="card"><h2>Versions &amp; systems in use</h2><div id="versions"></div></section>
+    <section class="card"><h2>Licence health</h2><div id="health"></div></section></div></div>
+  <div class="tab" id="t-lic"><section class="card"><h2>Licences <span class="n" id="licn"></span><input class="s" id="q" placeholder="Search holder, email or key"></h2><table id="lic"></table></section></div>
+  <div class="tab" id="t-act"><section class="card"><h2>Activations &amp; checks <span class="n">last 30 days</span></h2><div id="actsum" style="margin-bottom:10px"></div><table id="act"></table></section></div>
+  <div class="tab" id="t-dl"><section class="card"><h2>Downloads <span class="n">last 90 days</span></h2><table id="dl"></table></section></div>
+</main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
 <script>
 (function(){
   var SB_URL="https://pfhiatnsgqyyyzgvsrxc.supabase.co", SB_KEY="sb_publishable_naeViGuoV5TYLS-iWDqfcA_P_wFx8cx";
-  var sb=supabase.createClient(SB_URL,SB_KEY), $=function(i){return document.getElementById(i)};
+  var sb=supabase.createClient(SB_URL,SB_KEY), $=function(i){return document.getElementById(i)}, DATA=null;
   var esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
-  var ago=function(t){if(!t)return "never";var m=(Date.now()-new Date(t))/6e4;return m<60?Math.round(m)+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" d ago"};
-  var table=function(el,head,rows){$(el).innerHTML="<tr>"+head.map(function(h){return "<th>"+h+"</th>"}).join("")+"</tr>"+rows.map(function(r){return "<tr>"+r.map(function(c){return "<td>"+c+"</td>"}).join("")+"</tr>"}).join("")};
-  var bars=function(el,pairs){var max=Math.max.apply(null,pairs.map(function(p){return p[1]}).concat([1]));$(el).innerHTML=pairs.map(function(p){return '<div class="bar"><span class="n">'+esc(p[0])+'</span><i style="width:'+Math.max(2,p[1]/max*420)+'px"></i><span>'+p[1]+'</span></div>'}).join("")||"<span class='sub'>No data yet.</span>"};
+  var ago=function(t){if(!t)return "never";var m=(Date.now()-new Date(t))/6e4;return m<1?"just now":m<60?Math.round(m)+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" d ago"};
+  var pill=function(t,c){return '<span class="pill '+c+'">'+esc(t)+'</span>'};
+  var table=function(el,head,rows,empty){$(el).innerHTML=rows.length?"<tr>"+head.map(function(h){return "<th>"+h+"</th>"}).join("")+"</tr>"+rows.map(function(r){return "<tr>"+r.map(function(c){return "<td>"+c+"</td>"}).join("")+"</tr>"}).join(""):'<tr><td class="empty">'+(empty||"Nothing yet.")+'</td></tr>'};
+  var bars=function(el,pairs,empty){var max=Math.max.apply(null,pairs.map(function(p){return p[1]}).concat([1]));$(el).innerHTML=pairs.length?pairs.map(function(p){return '<div class="hb"><span class="l" title="'+esc(p[0])+'">'+esc(p[0])+'</span><span class="t"><i style="width:'+Math.max(2,p[1]/max*100)+'%"></i></span><span class="v">'+p[1]+'</span></div>'}).join(""):'<div class="empty">'+(empty||"No data yet.")+'</div>'};
   $("signin").onclick=function(){sb.auth.signInWithOAuth({provider:"github",options:{redirectTo:location.origin+location.pathname}})};
-  sb.auth.getSession().then(function(r){
-    var s=r.data&&r.data.session; if(!s) return;
-    $("signin").hidden=true; $("msg").textContent="Loading…";
-    fetch(SB_URL+"/functions/v1/admin-stats",{method:"POST",headers:{"content-type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+s.access_token},body:"{}"})
-    .then(function(x){return x.json().then(function(j){return {status:x.status,j:j}})}).then(function(x){
-      if(x.status===403){$("msg").textContent="This account isn't the admin.";return}
-      if(x.status!==200){$("msg").textContent="Couldn't load ("+x.status+"). Sign in again.";$("signin").hidden=false;return}
-      render(x.j);
-    }).catch(function(){$("msg").textContent="Couldn't reach the server."});
-  });
-  function render(d){
-    $("msg").textContent="Updated "+new Date(d.generated_at).toLocaleString(); $("out").hidden=false;
-    var L=d.licenses, active=L.filter(function(l){return l.status==="active"}), seen7=L.filter(function(l){return l.last_seen_at&&Date.now()-new Date(l.last_seen_at)<7*864e5});
-    var feat={},day={},ver={},users={};
-    d.usage.forEach(function(u){users[u.key]=1;ver[(u.app_version||"?")+" · "+(u.os||"?")]=(ver[(u.app_version||"?")+" · "+(u.os||"?")]||0)+1;
-      Object.keys(u.counts||{}).forEach(function(k){feat[k]=(feat[k]||0)+u.counts[k]; if(k==="active_minute")day[u.day]=(day[u.day]||0)+u.counts[k]})});
-    $("stats").innerHTML=[["Licences",L.length],["Active",active.length],["Seen in 7 days",seen7.length],["Sending usage",Object.keys(users).length],["Downloads (90 d)",d.downloads.length]]
-      .map(function(s){return '<div class="stat"><b>'+s[1]+'</b><span>'+s[0]+'</span></div>'}).join("");
-    var fe=Object.keys(feat).filter(function(k){return k!=="active_minute"}).sort(function(a,b){return feat[b]-feat[a]}).map(function(k){return [k.replace(/_/g," "),feat[k]]});
-    bars("features",fe);
-    bars("daily",Object.keys(day).sort().reverse().slice(0,30).map(function(k){return [k,day[k]]}));
-    bars("versions",Object.keys(ver).sort().map(function(k){return [k,ver[k]]}));
-    table("lic",["Holder","Email","Key","Status","Machine","Activated","Last seen","Expires"],L.map(function(l){return [esc(l.holder_name),esc(l.holder_email),esc(l.key),'<span class="'+(l.status==="active"?"ok":"bad")+'">'+esc(l.status)+'</span>',esc(l.machine_id||"—"),ago(l.activated_at),ago(l.last_seen_at),l.expires_at?new Date(l.expires_at).toLocaleDateString():"never"]}));
-    var res={};d.activations.forEach(function(a){res[a.result]=(res[a.result]||0)+1});
-    $("actsum").innerHTML=Object.keys(res).map(function(k){return '<span class="'+(k==="ok"?"ok":"bad")+'">'+esc(k)+': '+res[k]+'</span>'}).join(" &nbsp; ");
-    table("act",["When","Key","Action","Result","IP"],d.activations.slice(0,100).map(function(a){return [ago(a.at),esc(a.key),esc(a.action),'<span class="'+(a.result==="ok"?"ok":"bad")+'">'+esc(a.result)+'</span>',esc(a.ip)]}));
-    table("dl",["When","GitHub user","Installer","Version"],d.downloads.slice(0,100).map(function(r){return [ago(r.at),esc(r.github_login),esc(r.asset),esc(r.version)]}));
+  $("signout").onclick=function(){sb.auth.signOut().then(function(){location.reload()})};
+  $("refresh").onclick=load;
+  $("tabs").onclick=function(e){var t=e.target.dataset&&e.target.dataset.t;if(!t)return;[].forEach.call($("tabs").children,function(b){b.classList.toggle("on",b===e.target)});[].forEach.call(document.querySelectorAll(".tab"),function(d){d.classList.toggle("on",d.id==="t-"+t)})};
+  $("q").oninput=function(){drawLic()};
+  function load(){
+    sb.auth.getSession().then(function(r){
+      var s=r.data&&r.data.session; if(!s) return;
+      $("login").hidden=true; $("app").hidden=false; $("load").hidden=false; $("refresh").disabled=true;
+      fetch(SB_URL+"/functions/v1/admin-stats",{method:"POST",headers:{"content-type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+s.access_token},body:"{}"})
+      .then(function(x){return x.json().then(function(j){return {status:x.status,j:j}})}).then(function(x){
+        $("refresh").disabled=false;
+        if(x.status===403){$("app").hidden=true;$("login").hidden=false;$("lmsg").textContent="This GitHub account isn't the admin.";$("signin").textContent="Use a different account";sb.auth.signOut();return}
+        if(x.status!==200){$("app").hidden=true;$("login").hidden=false;$("lmsg").textContent="Couldn't load ("+x.status+"). Please sign in again.";return}
+        $("load").hidden=true; DATA=x.j; render();
+      }).catch(function(){$("refresh").disabled=false;$("app").hidden=true;$("login").hidden=false;$("lmsg").textContent="Couldn't reach the server."});
+    });
   }
+  function drawLic(){
+    var q=$("q").value.trim().toLowerCase(), L=DATA.licenses.filter(function(l){return !q||(l.holder_name+" "+l.holder_email+" "+l.key).toLowerCase().indexOf(q)>-1});
+    $("licn").textContent=L.length+" of "+DATA.licenses.length;
+    table("lic",["Holder","Email","Key","Status","Machine","Activated","Last seen","Expires"],L.map(function(l){
+      var exp=l.expires_at&&new Date(l.expires_at)<new Date();
+      return [esc(l.holder_name||"—"),esc(l.holder_email||"—"),esc(l.key),l.status==="active"?(exp?pill("expired","warn"):pill("active","ok")):pill(l.status,"bad"),l.machine_id?pill("in use","mute"):pill("free","warn"),ago(l.activated_at),ago(l.last_seen_at),l.expires_at?new Date(l.expires_at).toLocaleDateString():"never"]}),"No licences match.");
+  }
+  function render(){
+    var d=DATA; $("upd").textContent="Updated "+new Date(d.generated_at).toLocaleTimeString();
+    var L=d.licenses, active=L.filter(function(l){return l.status==="active"}), seen7=L.filter(function(l){return l.last_seen_at&&Date.now()-new Date(l.last_seen_at)<7*864e5});
+    var feat={},day={},ver={},users={},mins=0;
+    d.usage.forEach(function(u){users[u.key]=1;var k=(u.app_version||"?")+" · "+(u.os==="darwin"?"Mac":u.os==="win32"?"Windows":u.os||"?");ver[k]=(ver[k]||0)+1;
+      Object.keys(u.counts||{}).forEach(function(f){feat[f]=(feat[f]||0)+u.counts[f];if(f==="active_minute"){day[u.day]=(day[u.day]||0)+u.counts[f];mins+=u.counts[f]}})});
+    var fails=d.activations.filter(function(a){return a.result!=="ok"}).length;
+    $("stats").innerHTML=[["Licences",L.length,"var(--brand)",active.length+" active"],["Seen in 7 days",seen7.length,"var(--ok)","of "+L.length+" licences"],["Sending usage",Object.keys(users).length,"#8a5cd6","licences with data"],["Hours of use",Math.round(mins/60),"#e08a1e","last 90 days"],["Failed checks",fails,fails?"var(--bad)":"var(--ok)","last 30 days"],["Downloads",d.downloads.length,"#2aa6a6","last 90 days"]]
+      .map(function(s){return '<div class="stat" style="--c:'+s[2]+'"><b>'+s[1]+'</b><span>'+s[0]+'</span><small>'+s[3]+'</small></div>'}).join("");
+    bars("features",Object.keys(feat).filter(function(k){return k!=="active_minute"}).sort(function(a,b){return feat[b]-feat[a]}).map(function(k){return [k.replace(/_/g," "),feat[k]]}),"No usage data yet. It appears once people run v0.2.5 or newer.");
+    // column chart of active minutes, last 30 days
+    var days=[];for(var i=29;i>=0;i--)days.push(new Date(Date.now()-i*864e5).toISOString().slice(0,10));
+    var vals=days.map(function(k){return day[k]||0}),mx=Math.max.apply(null,vals.concat([1]));
+    $("daily").innerHTML=mins?'<svg viewBox="0 0 300 150" preserveAspectRatio="none">'+vals.map(function(v,i){var h=v/mx*120;return '<rect x="'+(i*10+1)+'" y="'+(130-h)+'" width="8" height="'+Math.max(h,v?2:0)+'" rx="2" fill="#2f7bd8"><title>'+days[i]+": "+v+" min</title></rect>"}).join("")+'<line x1="0" x2="300" y1="130.5" y2="130.5" stroke="#e6e9f0"/><text x="0" y="146" font-size="9" fill="#6b7385">'+days[0].slice(5)+'</text><text x="300" y="146" font-size="9" fill="#6b7385" text-anchor="end">'+days[29].slice(5)+'</text></svg>':'<div class="empty">No usage data yet.</div>';
+    bars("versions",Object.keys(ver).sort().map(function(k){return [k,ver[k]]}));
+    var unbound=L.filter(function(l){return l.status==="active"&&!l.machine_id}).length, revoked=L.filter(function(l){return l.status!=="active"}).length, idle=L.filter(function(l){return l.machine_id&&(!l.last_seen_at||Date.now()-new Date(l.last_seen_at)>14*864e5)}).length;
+    $("health").innerHTML=[["Unused keys (not yet activated)",unbound,"warn"],["Revoked",revoked,"bad"],["Activated but quiet for 14+ days",idle,"warn"]].map(function(h){return '<div class="hb"><span class="l" style="width:250px;text-transform:none">'+h[0]+'</span>'+pill(h[1],h[1]?h[2]:"ok")+'</div>'}).join("");
+    drawLic();
+    var res={};d.activations.forEach(function(a){res[a.result]=(res[a.result]||0)+1});
+    $("actsum").innerHTML=Object.keys(res).map(function(k){return pill(k.replace(/_/g," ")+": "+res[k],k==="ok"?"ok":"bad")}).join(" ")||"";
+    table("act",["When","Key","Action","Result","IP"],d.activations.slice(0,150).map(function(a){return [ago(a.at),esc(a.key),esc(a.action),pill(a.result.replace(/_/g," "),a.result==="ok"?"ok":"bad"),esc(a.ip||"—")]}),"No activity in the last 30 days.");
+    table("dl",["When","GitHub user","Installer","Version"],d.downloads.slice(0,150).map(function(r){return [ago(r.at),esc(r.github_login),esc(r.asset),esc(r.version)]}),"No downloads yet.");
+  }
+  sb.auth.getSession().then(function(r){ if(r.data&&r.data.session) load(); });
 })();
-</script></main></body></html>
+</script></body></html>
