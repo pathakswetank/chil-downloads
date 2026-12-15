@@ -64,7 +64,7 @@ dialog label{display:block;margin-top:14px} dialog label input{width:100%;margin
   <div class="chips" id="range"></div>
   <div class="cols"><section class="card"><h2>Needs attention <em id="att_n"></em></h2><div id="att"></div></section>
   <section class="card"><h2>Licence checks <em id="r_act"></em><span class="r legend"><span><i style="background:#2f6fdb"></i>OK</span><span><i style="background:#d9534a"></i>Failed</span></span></h2><div id="c_act"></div></section>
-  <section class="card"><h2>Hours of use <em id="r_use"></em></h2><div id="c_use"></div></section>
+  <section class="card"><h2>Time in use <em id="r_use"></em></h2><div id="c_use"></div></section>
   <section class="card"><h2>Downloads <em id="r_dl"></em></h2><div id="c_dl"></div></section>
   <section class="card"><h2>Latest release</h2><div id="rel"></div></section></div>
 </div>
@@ -142,7 +142,7 @@ var who=function(l){return l.holder_name||l.holder_email||l.key};
 var byMask=function(k){return DATA.licenses.filter(function(l){return l.key===k})[0]};
 var use=function(key){var f={},last=null,ver="";DATA.usage.filter(function(u){return u.key===key}).forEach(function(u){if(!last||u.day>last){last=u.day;ver=(u.app_version||"?")+" · "+os(u.os)}Object.keys(u.counts||{}).forEach(function(k){f[k]=(f[k]||0)+u.counts[k]})});return {f:f,last:last,ver:ver,mins:f.active_minute||0}};
 var os=function(o){return o==="darwin"?"Mac":o==="win32"?"Windows":o||"?"};
-var hours=function(m){return Math.round(m/6)/10};
+var span=function(m){return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":"")};
 var APPS=[["coding","CHIL Coding"],["img","CHIL iMG Processing"],["analytics","CHIL Analytics"]];
 var appsOn=function(){return DATA.licenses.some(function(l){return l.apps})};
 var boxes=function(el,on){$(el).innerHTML="<legend>Apps this key unlocks</legend>"+APPS.map(function(a){return '<label><input type="checkbox" value="'+a[0]+'"'+(on.indexOf(a[0])>-1?" checked":"")+">"+a[1]+"</label>"}).join("")};
@@ -193,7 +193,7 @@ function drawOverview(){
   var seen7=L.filter(function(l){return Date.now()-ts(l.last_seen_at)<7*DAY}).length,fails=d.activations.filter(function(a){return a.result!=="ok"}).length;
   var mins=d.usage.reduce(function(s,u){return s+((u.counts||{}).active_minute||0)},0);
   var dl7=d.downloads.filter(function(x){return Date.now()-ts(x.at)<7*DAY}).length;
-  $("stats").innerHTML=[["Licences",L.length,n("active")+" active · "+n("revoked")+" revoked","#2f6fdb"],["Used this week",seen7,(L.length?Math.round(seen7/L.length*100):0)+"% of licences","#17804a"],["Expiring soon",n("soon"),n("expired")+" already expired","#d98a00"],["Waiting to activate",n("unused"),"keys not used yet","#7a5cd0"],["Hours of use",hours(mins),"last 90 days","#1f9a9a"],["Failed checks",fails,"of "+d.activations.length+" in 30 days",fails?"#bd3328":"#17804a"],["Downloads",d.downloads.length,dl7+" in the last 7 days","#4a5670"]]
+  $("stats").innerHTML=[["Licences",L.length,n("active")+" active · "+n("revoked")+" revoked","#2f6fdb"],["Used this week",seen7,(L.length?Math.round(seen7/L.length*100):0)+"% of licences","#17804a"],["Expiring soon",n("soon"),n("expired")+" already expired","#d98a00"],["Waiting to activate",n("unused"),"keys not used yet","#7a5cd0"],["Time in use",span(mins),"last 90 days","#1f9a9a"],["Failed checks",fails,"of "+d.activations.length+" in 30 days",fails?"#bd3328":"#17804a"],["Downloads",d.downloads.length,dl7+" in the last 7 days","#4a5670"]]
     .map(function(s){return '<div class="stat" style="--c:'+s[3]+'"><span>'+s[0]+"</span><b>"+s[1]+"</b><small>"+s[2]+"</small></div>"}).join("");
   var att=[];
   L.forEach(function(l){
@@ -211,11 +211,11 @@ function drawOverview(){
   var m=days(RANGE),local=function(t){return ymd(new Date(t))};
   var per=function(list){var c=count(list,function(x){return local(x.at)});return m.map(function(k){return c[k]||0})};
   chart("c_act",m,[{v:per(d.activations.filter(function(a){return a.result==="ok"})),c:"#2f6fdb",n:"ok"},{v:per(d.activations.filter(function(a){return a.result!=="ok"})),c:"#d9534a",n:"failed"}]);
-  var h={};d.usage.forEach(function(u){h[u.day]=(h[u.day]||0)+((u.counts||{}).active_minute||0)/60});
-  chart("c_use",m,[{v:m.map(function(k){return h[k]||0}),c:"#1f9a9a",n:"h"}]);
+  var h={};d.usage.forEach(function(u){h[u.day]=(h[u.day]||0)+((u.counts||{}).active_minute||0)});
+  chart("c_use",m,[{v:m.map(function(k){return h[k]||0}),c:"#1f9a9a",n:"min"}]);
   chart("c_dl",m,[{v:per(d.downloads),c:"#7a5cd0",n:"downloads"}]);
   $("range").innerHTML=[7,30,90].map(function(n){return '<button data-r="'+n+'" class="'+(RANGE===n?"on":"")+'">Last '+n+" days</button>"}).join("");
-  $("r_use").textContent=$("r_dl").textContent="per day, "+RANGE+" days";$("r_act").textContent="per day, "+Math.min(RANGE,30)+" days"+(RANGE>30?" (checks are kept for 30)":"");
+  $("r_dl").textContent="per day, "+RANGE+" days";$("r_use").textContent="minutes per day, "+RANGE+" days";$("r_act").textContent="per day, "+Math.min(RANGE,30)+" days"+(RANGE>30?" (checks are kept for 30)":"");
   if(RANGE>30){var m30=days(30),c30=function(list){var c=count(list,function(x){return local(x.at)});return m30.map(function(k){return c[k]||0})};chart("c_act",m30,[{v:c30(d.activations.filter(function(a){return a.result==="ok"})),c:"#2f6fdb",n:"ok"},{v:c30(d.activations.filter(function(a){return a.result!=="ok"})),c:"#d9534a",n:"failed"}])}
   var R=d.release,have=R?[["Mac, Apple Silicon",/mac-arm64\.(pkg|dmg)$/i],["Mac, Intel",/mac-x64\.(pkg|dmg)$/i],["Windows",/win-x64\.exe$/i]].map(function(x){var ok=R.assets.some(function(n){return x[1].test(n)});return '<div class="hb"><span class="l">'+x[0]+"</span>"+pill(ok?"ready":"missing",ok?"ok":"bad")+"</div>"}).join(""):"";
   $("rel").innerHTML=R?"<p style=\"margin:0 0 8px\"><b>"+esc(R.tag)+"</b> · published "+date(R.published_at)+"</p>"+have:'<div class="empty">Release details aren\'t available.</div>';
@@ -230,7 +230,7 @@ function drawLic(){
   var L=shown(),apps=appsOn();$("licn").textContent=L.length+" shown · click a row to manage it";
   var head=['<input type="checkbox" id="sel_all" aria-label="Select all">',["Holder","holder_name"],"Key"].concat(apps?["Apps"]:[],["Status","Machine",["Last seen","last_seen_at"],["Activated","activated_at"],["Expires","expires_at"],"Use (90 d)",["Created","created_at"]]);
   table("lic",head,L.map(function(l){var u=use(l.key);
-    return {id:l.id,cells:['<input type="checkbox" class="sel" value="'+esc(l.id)+'"'+(SEL[l.id]?" checked":"")+' aria-label="Select">',"<b>"+esc(l.holder_name||"—")+"</b><small>"+esc(l.holder_email||"no email")+"</small>",'<span class="mono">'+esc(l.key)+"</span>"].concat(apps?[(l.apps||["coding"]).map(function(a){return pill(a)}).join(" ")]:[],[statePill(l),l.machine_id?pill("activated"):pill("not yet","warn"),ago(l.last_seen_at),date(l.activated_at),expText(l),u.mins?hours(u.mins)+" h<small>"+esc(u.ver)+"</small>":"—",date(l.created_at)])}}),"No licences match.");
+    return {id:l.id,cells:['<input type="checkbox" class="sel" value="'+esc(l.id)+'"'+(SEL[l.id]?" checked":"")+' aria-label="Select">',"<b>"+esc(l.holder_name||"—")+"</b><small>"+esc(l.holder_email||"no email")+"</small>",'<span class="mono">'+esc(l.key)+"</span>"].concat(apps?[(l.apps||["coding"]).map(function(a){return pill(a)}).join(" ")]:[],[statePill(l),l.machine_id?pill("activated"):pill("not yet","warn"),ago(l.last_seen_at),date(l.activated_at),expText(l),u.mins?span(u.mins)+"<small>"+esc(u.ver)+"</small>":"—",date(l.created_at)])}}),"No licences match.");
   drawBulk();
 }
 function drawBulk(){var n=Object.keys(SEL).length;$("bulk").hidden=!n;$("bulk_n").textContent=n+" selected"}
@@ -244,7 +244,7 @@ function drawUse(){
   var f={},v={};DATA.usage.forEach(function(u){var k=(u.app_version||"?")+" · "+os(u.os);v[k]=(v[k]||0)+1;Object.keys(u.counts||{}).forEach(function(n){if(n!=="active_minute")f[words(n)]=(f[words(n)]||0)+u.counts[n]})});
   bars("features",f,"No usage data yet.");bars("versions",v);
   var rows=DATA.licenses.map(function(l){return {l:l,u:use(l.key)}}).filter(function(x){return x.u.last}).sort(function(a,b){return b.u.mins-a.u.mins});
-  table("ulic",["Holder","Hours","Events coded","Videos","Sensor imports","Last used","Version"],rows.map(function(x){return {id:x.l.id,cells:[esc(who(x.l)),hours(x.u.mins),x.u.f.event_coded||0,x.u.f.video_upload||0,x.u.f.sensor_import||0,date(x.u.last),esc(x.u.ver)]}}),"No usage data yet.");
+  table("ulic",["Holder","Time in use","Events coded","Videos","Sensor imports","Last used","Version"],rows.map(function(x){return {id:x.l.id,cells:[esc(who(x.l)),span(x.u.mins),x.u.f.event_coded||0,x.u.f.video_upload||0,x.u.f.sensor_import||0,date(x.u.last),esc(x.u.ver)]}}),"No usage data yet.");
 }
 function drawDl(){
   var D=DATA.downloads,have={};DATA.licenses.forEach(function(l){if(l.holder_email)have[l.holder_email.toLowerCase()]=l});
@@ -268,7 +268,7 @@ function openDrawer(id){
     '<section class="card"><h2>Expiry <em>'+(l.expires_at?date(l.expires_at):"never expires")+'</em></h2><div class="row"><input type="date" id="d_date" value="'+(l.expires_at?ymd(new Date(l.expires_at)):"")+'"><button class="btn sm" data-d="setdate">Save date</button></div><div class="row" style="margin-top:8px"><button class="btn ghost sm" data-add="30">+30 days</button><button class="btn ghost sm" data-add="180">+6 months</button><button class="btn ghost sm" data-add="365">+1 year</button><button class="btn ghost sm" data-d="never">Never expires</button></div></section>'+
     '<section class="card"><h2>Details</h2><form id="d_form" style="display:grid;gap:8px"><label class="f">Name<input id="d_name" value="'+esc(l.holder_name)+'"></label><label class="f">Email<input id="d_email" type="email" value="'+esc(l.holder_email)+'"></label><label class="f">Notes<textarea id="d_notes" rows="2">'+esc(l.notes)+'</textarea></label><div><button class="btn sm" type="submit">Save details</button></div></form></section>'+
     (l.apps?'<section class="card"><h2>Apps</h2><fieldset id="d_apps"></fieldset><div style="margin-top:8px"><button class="btn sm" data-d="apps">Save apps</button></div></section>':"")+
-    '<section class="card"><h2>Use <em>last 90 days</em></h2>'+(u.last?'<div class="kv"><span>Hours</span><div>'+hours(u.mins)+"</div><span>Last used</span><div>"+date(u.last)+"</div><span>Version</span><div>"+esc(u.ver)+"</div>"+f.map(function(k){return "<span>"+esc(words(k))+"</span><div>"+u.f[k]+"</div>"}).join("")+"</div>":'<div class="empty">No usage received.</div>')+"</section>"+
+    '<section class="card"><h2>Use <em>last 90 days</em></h2>'+(u.last?'<div class="kv"><span>Time in use</span><div>'+span(u.mins)+"</div><span>Last used</span><div>"+date(u.last)+"</div><span>Version</span><div>"+esc(u.ver)+"</div>"+f.map(function(k){return "<span>"+esc(words(k))+"</span><div>"+u.f[k]+"</div>"}).join("")+"</div>":'<div class="empty">No usage received.</div>')+"</section>"+
     '<section class="card"><h2>Recent checks <em>30 days</em></h2><table id="d_act"></table></section>'+
     '<section class="card"><h2>Actions</h2><div class="row">'+(l.machine_id?'<button class="btn ghost sm" data-d="release">Move to another computer</button>':"")+(l.status==="active"?'<button class="btn danger sm" data-d="revoke">Revoke</button>':'<button class="btn ghost sm" data-d="reinstate">Reinstate</button>')+'<button class="btn danger sm" data-d="delete">Delete</button></div></section>'+
     (DATA.log?'<section class="card"><h2>History of this licence</h2><table id="d_log"></table></section>':"");
