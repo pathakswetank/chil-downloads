@@ -50,6 +50,9 @@ dialog{border:0;border-radius:14px;padding:20px 22px;width:min(400px,calc(100vw 
 dialog::backdrop{background:rgba(23,32,51,.45)} dialog h3{margin:0 0 6px;font-size:16px} dialog p{margin:0;color:var(--muted)}
 dialog label{display:block;margin-top:14px} dialog label input{width:100%;margin-top:4px} dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .btn.danger.solid{background:var(--bad);color:#fff;border-color:var(--bad)} .btn:disabled{opacity:.45;cursor:default}
+.bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-bottom:12px} .bar .chips{margin:0} .tog{margin-left:auto;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;display:flex;gap:6px;align-items:center}
+.feed tr.day td{background:var(--bg);font-weight:700;font-size:12px;color:var(--muted);padding-top:7px;padding-bottom:7px;cursor:default} .feed tr.bad td:first-child{box-shadow:inset 3px 0 0 var(--bad)} .feed tr[data-id]{cursor:pointer}
+.more{text-align:center;margin-top:10px}
 </style></head><body>
 <div id="login" class="login"><img src="logo.png" alt=""><h1>CHIL admin</h1><p id="lmsg">Sign in with the admin GitHub account.</p><button class="btn" id="signin">Sign in with GitHub</button></div>
 <div id="app" hidden>
@@ -91,7 +94,10 @@ dialog label{display:block;margin-top:14px} dialog label input{width:100%;margin
     <textarea id="b_rows" rows="5" style="width:100%" placeholder="Jane Smith, jane@example.org"></textarea>
     <div class="row" style="margin-top:8px"><select id="b_days"><option value="">Never expires</option><option value="30">30 days</option><option value="90">90 days</option><option value="180">6 months</option><option value="365">1 year</option></select><button class="btn" id="b_go">Create all</button><span id="b_err" style="color:var(--bad)"></span></div>
     <div id="b_out" hidden style="margin-top:12px"><table id="b_tbl"></table><div class="row" style="margin-top:8px"><button class="btn ghost sm" id="b_csv">Download keys as CSV</button></div></div></section></div>
-<div data-p="act" hidden><section class="card"><h2>Activations and checks <em>last 30 days</em><span class="r"><button class="btn ghost sm" id="csv_act">Export CSV</button></span></h2><div class="chips" id="achips"></div><table id="act"></table></section></div>
+<div data-p="act" hidden><div class="stats" id="a_stats"></div>
+  <section class="card"><h2>Activations and checks <em id="a_count"></em><span class="r"><input id="a_q" placeholder="Search name, key, IP or place"><button class="btn ghost sm" id="csv_act">Export CSV</button></span></h2>
+  <div class="bar"><div class="chips" id="arange"></div><div class="chips" id="achips"></div><label class="tog"><input type="checkbox" id="a_group" checked> Group repeats</label></div>
+  <table id="act" class="feed"></table><div class="more"><button class="btn ghost sm" id="a_more" hidden>Show more</button></div></section></div>
 <div data-p="use" hidden>
   <div class="cols"><section class="card"><h2>Feature use <em>last 90 days</em></h2><div id="features"></div></section>
   <section class="card"><h2>Versions and systems <em>licence-days</em></h2><div id="versions"></div></section></div>
@@ -234,11 +240,30 @@ function drawLic(){
   drawBulk();
 }
 function drawBulk(){var n=Object.keys(SEL).length;$("bulk").hidden=!n;$("bulk_n").textContent=n+" selected"}
-function actRows(list){return list.map(function(a){var l=byMask(a.key);return [ago(a.at)+"<small>"+new Date(a.at).toLocaleString()+"</small>",(l?esc(who(l)):"unknown key")+'<small class="mono">'+esc(a.key)+"</small>",esc(a.action),pill(words(a.result),a.result==="ok"?"ok":"bad"),esc(a.ip||"—")+'<small class="geo" data-ip="'+esc(a.ip||"")+'"></small>']})}
+var WHY={ok:"OK",invalid_key:"Unknown key",revoked:"Licence revoked",expired:"Licence expired",in_use:"Tried on another computer",not_activated:"Not activated yet",rate_limited:"Blocked: too many tries"};
+var why=function(r){return WHY[r]||words(r)}, ACTS={activate:"Activation",check:"Licence check"}, ARANGE=30, ASHOW=100;
+function actList(){ // range and search; the result chips are applied on top
+  var from=days(ARANGE)[0],q=$("a_q").value.trim().toLowerCase();
+  return DATA.activations.filter(function(a){if(ymd(new Date(a.at))<from)return false;if(!q)return true;var l=byMask(a.key);
+    return [l?who(l)+" "+(l.holder_email||""):"",a.key,a.ip,PLACES[a.ip]].join(" ").toLowerCase().indexOf(q)>-1})}
+var actMatch=function(a){return AFILTER==="all"||(AFILTER==="failed"?a.result!=="ok":AFILTER==="activate"?a.action==="activate":a.result===AFILTER)};
 function drawAct(){
-  var res=count(DATA.activations,function(a){return a.result});
-  $("achips").innerHTML=[["all","All · "+DATA.activations.length]].concat(Object.keys(res).map(function(k){return [k,words(k)+" · "+res[k]]})).map(function(c){return '<button data-f="'+esc(c[0])+'" class="'+(AFILTER===c[0]?"on":"")+'">'+esc(c[1])+"</button>"}).join("");
-  table("act",["When","Licence","Action","Result","IP and place"],actRows(DATA.activations.filter(function(a){return AFILTER==="all"||a.result===AFILTER}).slice(0,200)),"No activity in the last 30 days.");geo();
+  var list=actList(),bad=list.filter(function(a){return a.result!=="ok"}),res=count(bad,function(a){return a.result}),shown=list.filter(actMatch);
+  var uniq=function(f){return Object.keys(count(list.filter(f),f)).length};
+  $("a_stats").innerHTML=[["Events",list.length,ARANGE===1?"today":"last "+ARANGE+" days","#2f6fdb"],["Failed",bad.length,list.length?Math.round(bad.length/list.length*100)+"% of events":"nothing yet","#bd3328"],["Licences seen",uniq(function(a){return a.key}),"different keys","#17804a"],["Addresses",uniq(function(a){return a.ip}),"different IPs","#7a5cd0"]].map(function(c){return '<div class="stat" style="--c:'+c[3]+'"><span>'+c[0]+"</span><b>"+c[1]+"</b><small>"+esc(c[2])+"</small></div>"}).join("");
+  var chip=function(on){return function(c){return '<button data-f="'+esc(c[0])+'" class="'+(on===c[0]?"on":"")+'">'+esc(c[1])+"</button>"}};
+  $("arange").innerHTML=[[1,"Today"],[7,"7 days"],[30,"30 days"]].map(chip(ARANGE)).join("");
+  $("achips").innerHTML=[["all","All · "+list.length],["failed","Failed · "+bad.length],["activate","Activations · "+list.filter(function(a){return a.action==="activate"}).length]].concat(Object.keys(res).map(function(k){return [k,why(k)+" · "+res[k]]})).map(chip(AFILTER)).join("");
+  // one row per licence, address and outcome per day, unless every event is asked for
+  var rows=[],seen={};shown.forEach(function(a){var day=ymd(new Date(a.at)),k=[day,a.key,a.ip,a.action,a.result].join("|");
+    if($("a_group").checked&&seen[k]){seen[k].n++;seen[k].first=a.at;return}
+    rows.push(seen[k]={a:a,day:day,n:1,first:a.at})});
+  var time=function(t){return new Date(t).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})},today=ymd(new Date()),yest=ymd(new Date(Date.now()-DAY)),last="";
+  var body=rows.slice(0,ASHOW).map(function(r){var a=r.a,l=byMask(a.key),ok=a.result==="ok",head="";
+    if(r.day!==last){last=r.day;head='<tr class="day"><td colspan="5">'+(r.day===today?"Today":r.day===yest?"Yesterday":esc(new Date(a.at).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"})))+"</td></tr>"}
+    return head+'<tr class="'+(ok?"":"bad")+'"'+(l?' data-id="'+esc(l.id)+'"':"")+"><td>"+time(a.at)+(r.n>1&&time(r.first)!==time(a.at)?"<small>since "+time(r.first)+"</small>":"")+"</td><td><b>"+(l?esc(who(l)):"Deleted or unknown licence")+'</b><small class="mono">'+esc(a.key)+"</small></td><td>"+esc(ACTS[a.action]||a.action)+(r.n>1?" × "+r.n:"")+"</td><td>"+pill(why(a.result),ok?"ok":"bad")+"</td><td>"+esc(a.ip||"—")+'<small class="geo" data-ip="'+esc(a.ip||"")+'">'+esc(PLACES[a.ip]||"")+"</small></td></tr>"}).join("");
+  $("act").innerHTML=rows.length?"<thead><tr><th>Time</th><th>Licence</th><th>Event</th><th>Result</th><th>IP and place</th></tr></thead><tbody>"+body+"</tbody>":'<tbody><tr><td><div class="empty">Nothing matches.</div></td></tr></tbody>';
+  $("a_count").textContent=rows.length?"showing "+Math.min(ASHOW,rows.length)+" of "+rows.length+" rows":"";$("a_more").hidden=rows.length<=ASHOW;geo();
 }
 function drawUse(){
   var f={},v={};DATA.usage.forEach(function(u){var k=(u.app_version||"?")+" · "+os(u.os);v[k]=(v[k]||0)+1;Object.keys(u.counts||{}).forEach(function(n){if(n!=="active_minute")f[words(n)]=(f[words(n)]||0)+u.counts[n]})});
@@ -342,10 +367,15 @@ $("b_go").onclick=function(){$("b_err").textContent="";
     table("b_tbl",["Name","Email","Key"],MADE.map(function(c){return [esc(c.holder_name),esc(c.holder_email),'<span class="mono">'+esc(c.key)+"</span>"]}));load()
   }).catch(function(){$("b_go").disabled=false;$("b_err").textContent="Couldn't reach the server."})})};
 $("b_csv").onclick=function(){csv("chil-new-keys",["name","email","key","expires_at"],MADE.map(function(c){return [c.holder_name,c.holder_email,c.key,c.expires_at]}))};
-$("csv_act").onclick=function(){csv("chil-activity",["at","holder","key","action","result","ip"],DATA.activations.map(function(a){var l=byMask(a.key);return [a.at,l?who(l):"",a.key,a.action,a.result,a.ip]}))};
+$("csv_act").onclick=function(){csv("chil-activity",["at","holder","key","action","result","ip","place"],actList().filter(actMatch).map(function(a){var l=byMask(a.key);return [a.at,l?who(l):"",a.key,a.action,a.result,a.ip,PLACES[a.ip]||""]}))};
 $("csv_dl").onclick=function(){csv("chil-downloads",["at","github_user","email","installer","version"],DATA.downloads.map(function(r){return [r.at,r.github_login,r.email,r.asset,r.version]}))};
 $("chips").onclick=function(e){var f=e.target.dataset.f;if(f){FILTER=f;drawLic()}};
-$("achips").onclick=function(e){var f=e.target.dataset.f;if(f){AFILTER=f;drawAct()}};
+$("achips").onclick=function(e){var f=e.target.dataset.f;if(f){AFILTER=f;ASHOW=100;drawAct()}};
+$("arange").onclick=function(e){var f=e.target.dataset.f;if(f){ARANGE=Number(f);ASHOW=100;drawAct()}};
+$("a_q").oninput=function(){ASHOW=100;drawAct()};
+$("a_group").onchange=function(){ASHOW=100;drawAct()};
+$("a_more").onclick=function(){ASHOW+=100;drawAct()};
+$("act").onclick=function(e){var tr=e.target.closest("tr[data-id]");if(tr)openDrawer(tr.dataset.id)};
 $("lic").onclick=function(e){
   if(e.target.id==="sel_all"){var on=e.target.checked;all("#lic .sel").forEach(function(c){c.checked=on;if(on)SEL[c.value]=1;else delete SEL[c.value]});drawBulk();return}
   if(e.target.classList.contains("sel")){if(e.target.checked)SEL[e.target.value]=1;else delete SEL[e.target.value];drawBulk();return}
