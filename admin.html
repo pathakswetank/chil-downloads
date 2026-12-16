@@ -30,8 +30,6 @@ td small{display:block;color:var(--muted);font-size:12px}
 .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;background:#eef0f6;color:var(--muted)}
 .pill.ok{background:var(--okbg);color:var(--ok)} .pill.bad{background:var(--badbg);color:var(--bad)} .pill.warn{background:var(--warnbg);color:var(--warn)}
 .hb{display:flex;align-items:center;gap:10px;margin:6px 0} .hb .l{width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hb .t{flex:1;background:#eef1f8;border-radius:6px;height:12px} .hb .t i{display:block;height:100%;border-radius:6px;background:var(--brand)} .hb .v{width:52px;text-align:right;color:var(--muted)}
-svg.chart{width:100%;height:150px;display:block}
 .legend{display:flex;gap:14px;color:var(--muted);font-size:12px} .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
 .empty{color:var(--muted);text-align:center;padding:20px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px} .chips button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 12px;font:600 12px inherit;color:var(--muted);cursor:pointer} .chips button.on{background:var(--soft);border-color:var(--brand);color:var(--brand)}
@@ -54,6 +52,7 @@ dialog label{display:block;margin-top:14px} dialog label input{width:100%;margin
 .feed tr.day td{background:var(--bg);font-weight:700;font-size:12px;color:var(--muted);padding-top:7px;padding-bottom:7px;cursor:default} .feed tr.bad td:first-child{box-shadow:inset 3px 0 0 var(--bad)} .feed tr[data-id]{cursor:pointer}
 .more{text-align:center;margin-top:10px}
 h3.sub{font-size:12px;margin:16px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em} .muted{color:var(--muted);font-size:12px}
+.stat b{white-space:nowrap}
 </style></head><body>
 <div id="login" class="login"><img src="logo.png" alt=""><h1>CHIL admin</h1><p id="lmsg">Sign in with the admin GitHub account.</p><button class="btn" id="signin">Sign in with GitHub</button></div>
 <div id="app" hidden>
@@ -113,6 +112,7 @@ h3.sub{font-size:12px;margin:16px 0 6px;color:var(--muted);text-transform:upperc
 <dialog id="ask" aria-labelledby="ask_t"><form method="dialog"><h3 id="ask_t"></h3><p id="ask_p"></p>
   <label id="ask_w" hidden><span></span><input id="ask_in" autocomplete="off" spellcheck="false"></label>
   <div class="foot"><button class="btn ghost sm" value="no">Cancel</button><button class="btn sm" id="ask_ok" value="yes">OK</button></div></form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js" integrity="sha384-zYPBGXwO4633CABX/5Spf6emCKUJCfoOkhOMYyxMsatqQZPnDblmmOewfjsIVWCM" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
 <script>
 (function(){
@@ -131,11 +131,29 @@ var count=function(list,key){var o={};list.forEach(function(x){var k=key(x);o[k]
 var toast=function(t){$("toast").textContent=t;$("toast").hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){$("toast").hidden=true},2200)};
 var copy=function(t){navigator.clipboard.writeText(t).then(function(){toast("Copied")})};
 var table=function(el,head,rows,empty){$(el).innerHTML=rows.length?"<thead><tr>"+head.map(function(h){return Array.isArray(h)?'<th data-s="'+h[1]+'">'+h[0]+(SORT[0]===h[1]?(SORT[1]>0?" ▲":" ▼"):"")+'</th>':"<th>"+h+"</th>"}).join("")+"</tr></thead><tbody>"+rows.map(function(r){return "<tr"+(r.id?' data-id="'+esc(r.id)+'"':"")+">"+(r.cells||r).map(function(c){return "<td>"+c+"</td>"}).join("")+"</tr>"}).join("")+"</tbody>":'<tbody><tr><td class="empty">'+(empty||"Nothing yet.")+"</td></tr></tbody>"};
-var bars=function(el,obj,empty,keep){var pairs=Object.keys(obj).map(function(k){return [k,obj[k]]});if(!keep)pairs.sort(function(a,b){return b[1]-a[1]});var max=Math.max.apply(null,pairs.map(function(p){return p[1]}).concat([1]));$(el).innerHTML=pairs.length?pairs.map(function(p){return '<div class="hb"><span class="l" title="'+esc(p[0])+'">'+esc(p[0])+'</span><span class="t"><i style="width:'+Math.max(2,p[1]/max*100)+'%"></i></span><span class="v">'+p[1]+'</span></div>'}).join(""):'<div class="empty">'+(empty||"No data yet.")+"</div>"};
+var bars=function(el,obj,empty){var keys=Object.keys(obj).sort(function(a,b){return obj[b]-obj[a]});
+  draw(el,keys.length*28+34,keys.length,empty,{type:"bar",data:{labels:keys,datasets:[{data:keys.map(function(k){return obj[k]}),backgroundColor:"#2f6fdb",borderRadius:4,maxBarThickness:16}]},
+    options:{indexAxis:"y",plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,border:{display:false},grid:{color:"#eef1f8"},ticks:{precision:0}},y:{grid:{display:false}}}}})};
 var days=function(n){var a=[];for(var i=n-1;i>=0;i--)a.push(ymd(new Date(Date.now()-i*DAY)));return a};
-var chart=function(el,labels,series){var tot=labels.map(function(_,i){return series.reduce(function(s,x){return s+x.v[i]},0)}),max=Math.max.apply(null,tot.concat([1]));if(!tot.some(Boolean)){$(el).innerHTML='<div class="empty">No data yet.</div>';return}
-  var w=600/labels.length,out="";labels.forEach(function(l,i){var y=128;series.forEach(function(s){var h=s.v[i]/max*112;y-=h;if(h)out+='<rect x="'+(i*w+2)+'" y="'+y+'" width="'+(w-4)+'" height="'+h+'" rx="2" fill="'+s.c+'"><title>'+l+": "+Math.round(s.v[i]*10)/10+" "+(s.n||"")+"</title></rect>"})});
-  $(el).innerHTML='<svg class="chart" viewBox="0 0 600 150" preserveAspectRatio="none">'+out+'<line x1="0" x2="600" y1="128.5" y2="128.5" stroke="#e5e9f1"/><text x="0" y="144" font-size="10" fill="#697388">'+labels[0].slice(5)+'</text><text x="600" y="144" font-size="10" fill="#697388" text-anchor="end">'+labels[labels.length-1].slice(5)+'</text><text x="0" y="11" font-size="10" fill="#697388">max '+Math.round(max*10)/10+"</text></svg>"};
+// Charts are drawn by Chart.js. Each box keeps one chart, replaced on every redraw.
+var CHARTS={}, PALETTE=["#2f6fdb","#1f9a9a","#7a5cd0","#d98a00","#d9534a","#17804a","#4a5670"];
+var draw=function(el,height,any,empty,config){var box=$(el);if(CHARTS[el]){CHARTS[el].destroy();delete CHARTS[el]}
+  if(!any){box.style.height="";box.innerHTML='<div class="empty">'+esc(empty||"No data yet.")+"</div>";return}
+  if(!window.Chart){box.style.height="";box.innerHTML='<div class="empty">Charts couldn\'t load. Reload the page.</div>';return}
+  box.style.position="relative";box.style.height=height+"px";box.innerHTML="<canvas></canvas>";
+  var o=config.options;o.responsive=true;o.maintainAspectRatio=false;o.animation={duration:250};
+  Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;Chart.defaults.color="#697388";
+  CHARTS[el]=new Chart(box.firstChild,config)};
+var day=function(k){var p=k.split("-");return new Date(p[0],p[1]-1,p[2]).toLocaleDateString(undefined,{day:"numeric",month:"short"})};
+var chart=function(el,labels,series,fmt){
+  draw(el,190,series.some(function(x){return x.v.some(Boolean)}),"",{type:"bar",
+    data:{labels:labels.map(day),datasets:series.map(function(x){return {label:x.n,data:x.v,backgroundColor:x.c,borderRadius:3,maxBarThickness:28}})},
+    options:{interaction:{mode:"index",intersect:false},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return " "+(fmt?fmt(c.raw):c.raw+" "+c.dataset.label)}}}},
+      scales:{x:{stacked:true,grid:{display:false},ticks:{maxRotation:0,autoSkipPadding:14}},y:{stacked:true,beginAtZero:true,border:{display:false},grid:{color:"#eef1f8"},ticks:{precision:0,maxTicksLimit:5}}}}})};
+var donut=function(el,obj,empty){var keys=Object.keys(obj).sort(function(a,b){return obj[b]-obj[a]});
+  draw(el,190,keys.length,empty,{type:"doughnut",data:{labels:keys,datasets:[{data:keys.map(function(k){return obj[k]}),backgroundColor:PALETTE,borderWidth:2}]},
+    options:{cutout:"62%",plugins:{legend:{position:"right",labels:{boxWidth:10,boxHeight:10}}}}})};
 
 /* ── licence facts ── */
 var expired=function(l){return l.expires_at&&ts(l.expires_at)<Date.now()};
@@ -200,7 +218,7 @@ function drawOverview(){
   var seen7=L.filter(function(l){return Date.now()-ts(l.last_seen_at)<7*DAY}).length,fails=d.activations.filter(function(a){return a.result!=="ok"}).length;
   var mins=d.usage.reduce(function(s,u){return s+((u.counts||{}).active_minute||0)},0);
   var dl7=d.downloads.filter(function(x){return Date.now()-ts(x.at)<7*DAY}).length;
-  $("stats").innerHTML=[["Licences",L.length,n("active")+" active · "+n("revoked")+" revoked","#2f6fdb"],["Used this week",seen7,(L.length?Math.round(seen7/L.length*100):0)+"% of licences","#17804a"],["Expiring soon",n("soon"),n("expired")+" already expired","#d98a00"],["Waiting to activate",n("unused"),"keys not used yet","#7a5cd0"],["Time in use",span(mins),"last 90 days","#1f9a9a"],["Failed checks",fails,"of "+d.activations.length+" in 30 days",fails?"#bd3328":"#17804a"],["Downloads",d.downloads.length,dl7+" in the last 7 days","#4a5670"]]
+  $("stats").innerHTML=[["Licences",L.length,n("active")+" active · "+n("revoked")+" revoked","#2f6fdb"],["Used this week",seen7,(L.length?Math.round(seen7/L.length*100):0)+"% of licences","#17804a"],["Expiring soon",n("soon"),n("expired")+" already expired","#d98a00"],["Waiting to activate",n("unused"),"keys not used yet","#7a5cd0"],["Time in use",span(mins).replace(" min","m").replace(" h","h"),"last 90 days","#1f9a9a"],["Failed checks",fails,"of "+d.activations.length+" in 30 days",fails?"#bd3328":"#17804a"],["Downloads",d.downloads.length,dl7+" in the last 7 days","#4a5670"]]
     .map(function(s){return '<div class="stat" style="--c:'+s[3]+'"><span>'+s[0]+"</span><b>"+s[1]+"</b><small>"+s[2]+"</small></div>"}).join("");
   var att=[];
   L.forEach(function(l){
@@ -219,7 +237,7 @@ function drawOverview(){
   var per=function(list){var c=count(list,function(x){return local(x.at)});return m.map(function(k){return c[k]||0})};
   chart("c_act",m,[{v:per(d.activations.filter(function(a){return a.result==="ok"})),c:"#2f6fdb",n:"ok"},{v:per(d.activations.filter(function(a){return a.result!=="ok"})),c:"#d9534a",n:"failed"}]);
   var h={};d.usage.forEach(function(u){h[u.day]=(h[u.day]||0)+((u.counts||{}).active_minute||0)});
-  chart("c_use",m,[{v:m.map(function(k){return h[k]||0}),c:"#1f9a9a",n:"min"}]);
+  chart("c_use",m,[{v:m.map(function(k){return h[k]||0}),c:"#1f9a9a",n:"min"}],span);
   chart("c_dl",m,[{v:per(d.downloads),c:"#7a5cd0",n:"downloads"}]);
   $("range").innerHTML=[7,30,90].map(function(n){return '<button data-r="'+n+'" class="'+(RANGE===n?"on":"")+'">Last '+n+" days</button>"}).join("");
   $("r_dl").textContent="per day, "+RANGE+" days";$("r_use").textContent="minutes per day, "+RANGE+" days";$("r_act").textContent="per day, "+Math.min(RANGE,30)+" days"+(RANGE>30?" (checks are kept for 30)":"");
@@ -267,14 +285,14 @@ function drawAct(){
   $("a_count").textContent=rows.length?"showing "+Math.min(ASHOW,rows.length)+" of "+rows.length+" rows":"";$("a_more").hidden=rows.length<=ASHOW;geo();
 }
 function drawUse(){
-  var f={},v={};DATA.usage.forEach(function(u){var k=(u.app_version||"?")+" · "+os(u.os);v[k]=(v[k]||0)+1;Object.keys(u.counts||{}).forEach(function(n){if(n!=="active_minute")f[words(n)]=(f[words(n)]||0)+u.counts[n]})});
-  bars("features",f,"No usage data yet.");bars("versions",v);
+  var f={},v={};DATA.usage.forEach(function(u){var k=(u.app_version||"?")+" · "+os(u.os);v[k]=(v[k]||0)+1;Object.keys(u.counts||{}).forEach(function(n){if(n!=="active_minute"){var name=FEAT[n]||(PAGES[n]?PAGES[n]+" screen":words(n));f[name]=(f[name]||0)+u.counts[n]}})});
+  bars("features",f,"No usage data yet.");donut("versions",v);
   var rows=DATA.licenses.map(function(l){return {l:l,u:use(l.key)}}).filter(function(x){return x.u.last}).sort(function(a,b){return b.u.mins-a.u.mins});
   table("ulic",["Holder","Time in use","Events coded","Videos","Sensor imports","Last used","Version"],rows.map(function(x){return {id:x.l.id,cells:[esc(who(x.l)),span(x.u.mins),x.u.f.event_coded||0,x.u.f.video_upload||0,x.u.f.sensor_import||0,date(x.u.last),esc(x.u.ver)]}}),"No usage data yet.");
 }
 function drawDl(){
   var D=DATA.downloads,have={};DATA.licenses.forEach(function(l){if(l.holder_email)have[l.holder_email.toLowerCase()]=l});
-  bars("assets",count(D,function(r){return r.asset||"?"}));bars("dlver",count(D,function(r){return r.version||"?"}));
+  donut("assets",count(D,function(r){return r.asset||"?"}),"No downloads yet.");donut("dlver",count(D,function(r){return r.version||"?"}));
   var p={};D.forEach(function(r){var k=r.github_login,x=p[k]||(p[k]={login:k,email:"",first:r.at,last:r.at,n:0,version:r.version,asset:r.asset});x.n++;if(!x.email&&r.email)x.email=r.email;if(r.at<x.first)x.first=r.at;if(r.at>x.last){x.last=r.at;x.version=r.version;x.asset=r.asset}});
   PEOPLE=Object.keys(p).map(function(k){return p[k]});
   var lic=function(x){return x.email&&have[x.email.toLowerCase()]};
@@ -307,7 +325,7 @@ function useCard(l){
 function useDetail(l){ // fills the chart and table that useCard leaves empty
   if(!$("d_days"))return;
   var byDay={};DATA.usage.filter(function(x){return x.key===l.key}).forEach(function(x){var d=byDay[x.day]||(byDay[x.day]={});Object.keys(x.counts||{}).forEach(function(k){d[k]=(d[k]||0)+x.counts[k]})});
-  var m=days(30);chart("d_chart",m,[{v:m.map(function(k){return (byDay[k]||{}).active_minute||0}),c:"#1f9a9a",n:"min"}]);
+  var m=days(30);chart("d_chart",m,[{v:m.map(function(k){return (byDay[k]||{}).active_minute||0}),c:"#1f9a9a",n:"min"}],span);
   table("d_days",["Day","Time","What was done"],Object.keys(byDay).sort().reverse().map(function(k){var c=byDay[k],
     what=Object.keys(FEAT).filter(function(n){return c[n]}).map(function(n){return esc(FEAT[n])+" "+c[n]});
     return [date(k),c.active_minute?span(c.active_minute):"under 1 min",what.join("<br>")||'<span class="muted">Only looked around</span>']}),"No days recorded.");
