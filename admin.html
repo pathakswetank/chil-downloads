@@ -63,12 +63,14 @@ button.stat{font:inherit;color:inherit;text-align:left;cursor:pointer} button.st
 .alerts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px} .alert{display:flex;gap:8px;align-items:baseline;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 14px;font:600 12px inherit;color:var(--muted);cursor:pointer} .alert b{font-size:17px;color:var(--ink)} .alert.warn{background:var(--warnbg);color:var(--warn)} .alert.warn b{color:var(--warn)} .alert.bad{background:var(--badbg);color:var(--bad)} .alert.bad b{color:var(--bad)}
 .scroll{max-height:330px;overflow:auto} .att.two>div:first-child{flex:1;min-width:0} .att.two b{display:block} .att.two small{display:block;font-size:12px} .att .tags{text-align:right}
 .meter{display:block;flex:1;height:7px;border-radius:5px;background:#eef1f8;margin-top:4px} .meter i{display:block;height:100%;border-radius:5px;background:var(--brand)} .hb .meter{margin:0;height:10px}
+#ppl .geo{display:block;white-space:normal;min-width:150px;max-width:190px;font-size:13px;line-height:1.35} #ppl .btn{white-space:nowrap} #ppl td,#ppl th{padding-left:8px;padding-right:8px}
+aside button i.hot{background:#d98a00;color:#fff} table.wrap td{white-space:normal;vertical-align:top} table.wrap .row{gap:6px;flex-wrap:nowrap} table.wrap .btn{white-space:nowrap}
 </style></head><body>
 <div id="login" class="login"><img src="logo.png" alt=""><h1>CHIL admin</h1><p id="lmsg">Sign in with the admin GitHub account.</p><button class="btn" id="signin">Sign in with GitHub</button></div>
 <div id="app" hidden>
 <aside><div class="brand"><img src="logo.png" alt="">admin</div>
   <button data-t="ov" class="on">Overview</button><button data-t="lic">Licences <i id="n_lic">0</i></button><button data-t="new">Create licence</button>
-  <button data-t="act">Activity <i id="n_act">0</i></button><button data-t="use">Usage</button><button data-t="dl">Downloads <i id="n_dl">0</i></button><button data-t="hist">History</button>
+  <button data-t="act">Activity <i id="n_act">0</i></button><button data-t="use">Usage</button><button data-t="dl">Downloads <i id="n_dl">0</i></button><button data-t="req">Requests <i id="n_req">0</i></button><button data-t="hist">History</button>
   <span class="sp"></span><small id="upd"></small><button id="refresh">Refresh</button><button id="signout">Sign out</button></aside>
 <main>
 <div class="top"><h1 id="title">Overview</h1><span id="sub"></span></div>
@@ -120,6 +122,7 @@ button.stat{font:inherit;color:inherit;text-align:left;cursor:pointer} button.st
   <div class="cols"><section class="card"><h2>By installer</h2><div id="assets"></div></section><section class="card"><h2>By version</h2><div id="dlver"></div></section></div>
   <section class="card"><h2>People <em>last 90 days</em></h2><table id="ppl"></table></section>
   <section class="card"><h2>Every download<span class="r"><button class="btn ghost sm" id="csv_dl">Export CSV</button></span></h2><table id="dl"></table></section></div>
+<div data-p="req" hidden><section class="card"><h2>Download requests <em>approve before someone can download</em></h2><div class="chips" id="rchips"></div><table id="reqs" class="wrap"></table></section></div>
 <div data-p="hist" hidden><section class="card"><h2>Changes made here <em>newest first</em></h2><table id="hist"></table></section></div>
 </main></div>
 <div id="shade" hidden></div><div id="drawer" hidden></div><div id="toast" hidden></div>
@@ -223,7 +226,7 @@ function load(){return sb.auth.getSession().then(function(r){if(!(r.data&&r.data
 function render(){
   var d=DATA,L=d.licenses;$("upd").textContent="Updated "+new Date(d.generated_at).toLocaleTimeString();
   $("n_lic").textContent=L.length;$("n_act").textContent=d.activations.length;$("n_dl").textContent=d.downloads.length;
-  drawOverview();drawLic();drawAct();drawUse();drawDl();drawHist();
+  drawOverview();drawLic();drawAct();drawUse();drawDl();drawReq();drawHist();
   $("n_apps").hidden=!appsOn();if(appsOn()&&!$("n_apps").children.length)boxes("n_apps",["coding"]);
   if(OPEN)openDrawer(OPEN);
 }
@@ -240,7 +243,7 @@ function drawOverview(){
   $("stats").innerHTML=[["lic:active","Active licences",active,L.length+" issued · "+n("revoked")+" revoked","#2f6fdb"],["lic:all","Used this week",seen7,(L.length?Math.round(seen7/L.length*100):0)+"% of licences","#17804a"],["use","Time in use",span(mins).replace(" min","m").replace(" h","h"),trend(mins,total(prev),span),"#1f9a9a"],["dl","Downloads",dls,trend(dls,dlIn(prev),String),"#7a5cd0"]]
     .map(function(s){return '<button type="button" class="stat" data-go="'+s[0]+'" style="--c:'+s[4]+'"><span>'+s[1]+"</span><b>"+s[2]+"</b><small>"+esc(s[3])+"</small></button>"}).join("");
   var fails=d.activations.filter(function(a){return a.result!=="ok"}).length;
-  $("alerts").innerHTML=[["lic:soon","Expiring in 30 days",n("soon"),"warn"],["lic:expired","Expired",n("expired"),"bad"],["lic:unused","Not activated",n("unused"),""],["lic:quiet","Quiet 14+ days",n("quiet"),"warn"],["act:failed","Failed checks, 30 days",fails,"bad"]]
+  $("alerts").innerHTML=[["req","Download requests waiting",pending().length,"warn"],["lic:soon","Expiring in 30 days",n("soon"),"warn"],["lic:expired","Expired",n("expired"),"bad"],["lic:unused","Not activated",n("unused"),""],["lic:quiet","Quiet 14+ days",n("quiet"),"warn"],["act:failed","Failed checks, 30 days",fails,"bad"]]
     .map(function(a){return '<button type="button" class="alert '+(a[2]?a[3]:"")+'" data-go="'+a[0]+'"><b>'+a[2]+"</b>"+a[1]+"</button>"}).join("");
 
   // one line per licence, worst problems first
@@ -330,14 +333,41 @@ function drawUse(){
   var rows=DATA.licenses.map(function(l){return {l:l,u:use(l.key)}}).filter(function(x){return x.u.last}).sort(function(a,b){return b.u.mins-a.u.mins});
   table("ulic",["Holder","Time in use","Events coded","Videos","Sensor imports","Last used","Version"],rows.map(function(x){return {id:x.l.id,cells:[esc(who(x.l)),span(x.u.mins),x.u.f.event_coded||0,x.u.f.video_upload||0,x.u.f.sensor_import||0,date(x.u.last),esc(x.u.ver)]}}),"No usage data yet.");
 }
+// Place a download came from, filled in by geo() from its IP address. City level at best.
+var placeCell=function(ip){return ip?'<span class="geo" data-ip="'+esc(ip)+'">'+esc(PLACES[ip]||"")+"</span><small>"+esc(ip)+"</small>":"—"};
+var RFILTER="pending";
+var pending=function(){return (DATA.requests||[]).filter(function(r){return r.status==="pending"})};
+function drawReq(){
+  var R=DATA.requests||[],c=count(R,function(r){return r.status});
+  $("n_req").textContent=pending().length;$("n_req").classList.toggle("hot",pending().length>0);
+  $("rchips").innerHTML=[["pending","Waiting"],["approved","Approved"],["rejected","Rejected"]].map(function(x){return '<button data-f="'+x[0]+'" class="'+(RFILTER===x[0]?"on":"")+'">'+x[1]+" · "+(c[x[0]]||0)+"</button>"}).join("");
+  var has={};DATA.licenses.forEach(function(l){if(l.holder_email)has[l.holder_email.toLowerCase()]=l});
+  table("reqs",["Asked","Person","Organisation","Wants it for","Place",""],R.filter(function(r){return r.status===RFILTER}).map(function(r){
+    var l=has[(r.email||"").toLowerCase()],b=function(act,label,cls){return '<button class="btn sm '+cls+'" data-act="'+act+'" data-gh="'+esc(r.github_id)+'">'+label+"</button>"};
+    var acts=r.status==="approved"?(l?pill("has a licence","ok"):b("licence","Create licence",""))+b("mail","Email","ghost")+b("rejected","Withdraw","danger")
+      :r.status==="rejected"?b("approved","Approve","ghost"):b("approved","Approve","")+b("rejected","Reject","danger");
+    return [ago(r.at)+"<small>"+date(r.at)+"</small>","<b>"+esc(r.name||r.github_login)+"</b><small>"+esc(r.email)+"</small><small>@"+esc(r.github_login)+"</small>",esc(r.organisation),esc(r.reason),placeCell(r.ip),'<div class="row">'+acts+"</div>"]}),
+    DATA.requests===null?"Requests aren't switched on yet: the database table is missing.":RFILTER==="pending"?"Nobody is waiting.":"None.");
+  geo();
+}
+function reqClick(e){
+  var f=e.target.dataset.f;if(f){RFILTER=f;drawReq();return}
+  var b=e.target.closest("button[data-act]");if(!b)return;
+  var r=DATA.requests.filter(function(x){return x.github_id===b.dataset.gh})[0],a=b.dataset.act,name=r.name||r.github_login;
+  if(a==="mail"){location.href="mailto:"+encodeURIComponent(r.email).replace(/%40/g,"@")+"?subject="+encodeURIComponent("Your CHIL download is approved")+"&body="+encodeURIComponent("Hi "+name+",\n\nYour request is approved. Sign in with GitHub to download CHIL: https://pathakswetank.github.io/chil-downloads/\n\nYou will also need an activation key, which I will send separately.\n");return}
+  if(a==="licence"){show("new");$("n_name").value=name;$("n_email").value=r.email;return}
+  var go=function(){change({action:"decide",id:r.github_id,status:a},a==="approved"?"Approved":"Done")};
+  if(a==="approved")go();else ask({title:r.status==="approved"?"Withdraw download access":"Reject request",text:name+" won't be able to download CHIL. A copy already installed keeps working until you revoke its licence.",ok:r.status==="approved"?"Withdraw":"Reject",danger:1},go);
+}
 function drawDl(){
   var D=DATA.downloads,have={};DATA.licenses.forEach(function(l){if(l.holder_email)have[l.holder_email.toLowerCase()]=l});
   donut("assets",count(D,function(r){return r.asset||"?"}),"No downloads yet.");donut("dlver",count(D,function(r){return r.version||"?"}));
-  var p={};D.forEach(function(r){var k=r.github_login,x=p[k]||(p[k]={login:k,email:"",first:r.at,last:r.at,n:0,version:r.version,asset:r.asset});x.n++;if(!x.email&&r.email)x.email=r.email;if(r.at<x.first)x.first=r.at;if(r.at>x.last){x.last=r.at;x.version=r.version;x.asset=r.asset}});
+  var p={};D.forEach(function(r){var k=r.github_login,x=p[k]||(p[k]={login:k,email:"",first:r.at,last:r.at,n:0,version:r.version,asset:r.asset,ip:r.ip});x.n++;if(!x.email&&r.email)x.email=r.email;if(r.at<x.first)x.first=r.at;if(r.at>x.last){x.last=r.at;x.version=r.version;x.asset=r.asset;x.ip=r.ip}});
   PEOPLE=Object.keys(p).map(function(k){return p[k]});
   var lic=function(x){return x.email&&have[x.email.toLowerCase()]};
-  table("ppl",["GitHub user","Email","Downloads","First","Latest","Latest installer","Licence"],PEOPLE.map(function(x,i){var l=lic(x);return [esc(x.login),esc(x.email||"—"),x.n,date(x.first),ago(x.last),esc((x.asset||"")+" "+(x.version||"")),l?statePill(l):'<button class="btn sm" data-make="'+i+'">Create licence</button>']}),"No downloads yet.");
-  table("dl",["When","GitHub user","Email","Installer","Version"],D.slice(0,200).map(function(r){return [ago(r.at)+"<small>"+new Date(r.at).toLocaleString()+"</small>",esc(r.github_login),esc(r.email||"—"),esc(r.asset),esc(r.version)]}),"No downloads yet.");
+  table("ppl",["GitHub user","Email","Place","Downloads","First","Latest","Latest installer","Licence"],PEOPLE.map(function(x,i){var l=lic(x);return [esc(x.login),esc(x.email||"—"),placeCell(x.ip),x.n,date(x.first),ago(x.last),esc((x.asset||"")+" "+(x.version||"")),l?statePill(l):'<button class="btn sm" data-make="'+i+'">Create licence</button>']}),"No downloads yet.");
+  table("dl",["When","GitHub user","Email","Place","Installer","Version"],D.slice(0,200).map(function(r){return [ago(r.at)+"<small>"+new Date(r.at).toLocaleString()+"</small>",esc(r.github_login),esc(r.email||"—"),placeCell(r.ip),esc(r.asset),esc(r.version)]}),"No downloads yet.");
+  geo();
   $("n_pick").innerHTML='<option value="">Choose, or type below</option>'+PEOPLE.map(function(x,i){return '<option value="'+i+'">'+esc(x.login)+(x.email?" · "+esc(x.email):"")+(lic(x)?" (has a licence)":"")+"</option>"}).join("");
 }
 
@@ -439,7 +469,7 @@ function geo(){var spans=all(".geo"),fill=function(){all(".geo").forEach(functio
     fetch("https://ipwho.is/"+encodeURIComponent(ip)).then(function(r){return r.json()}).then(function(j){PLACES[ip]=j&&j.success?[j.city,j.region,j.country].filter(Boolean).join(", ")+(j.connection&&j.connection.org?" · "+j.connection.org:""):"unknown"}).catch(function(){PLACES[ip]="unknown"}).then(function(){fill();next()})})()}
 
 /* ── navigation and forms ── */
-var TITLES={ov:["Overview","What is happening across your licences"],lic:["Licences","Search, filter and manage keys"],new:["Create licence","Issue a key and the message to send"],act:["Activity","Every activation and licence check"],use:["Usage","Anonymous feature counts from the apps"],dl:["Downloads","Who has downloaded the installer"],hist:["History","What was changed on this page, and when"]};
+var TITLES={ov:["Overview","What is happening across your licences"],lic:["Licences","Search, filter and manage keys"],new:["Create licence","Issue a key and the message to send"],act:["Activity","Every activation and licence check"],use:["Usage","Anonymous feature counts from the apps"],dl:["Downloads","Who has downloaded the installer"],req:["Requests","Who is asking to download CHIL"],hist:["History","What was changed on this page, and when"]};
 function show(t){all("aside [data-t]").forEach(function(b){b.classList.toggle("on",b.dataset.t===t)});all("[data-p]").forEach(function(p){p.hidden=p.dataset.p!==t});$("title").textContent=TITLES[t][0];$("sub").textContent=TITLES[t][1]}
 all("aside [data-t]").forEach(function(b){b.onclick=function(){show(b.dataset.t)}});show("ov");
 $("signin").onclick=function(){sb.auth.signInWithOAuth({provider:"github",options:{redirectTo:location.origin+location.pathname}})};
@@ -447,6 +477,7 @@ $("signout").onclick=function(){sb.auth.signOut().then(function(){location.reloa
 $("refresh").onclick=load;
 $("q").oninput=drawLic;
 $("stats").onclick=$("alerts").onclick=goTo;
+$("rchips").onclick=$("reqs").onclick=reqClick;
 $("range").onclick=function(e){var r=e.target.dataset.r;if(r){RANGE=Number(r);drawOverview()}};
 function bulkExpiry(at){var ids=Object.keys(SEL);if(!ids.length)return;
   var go=function(){change({action:"bulk_expiry",ids:ids,expires_at:at?at.toISOString():null},"Expiry saved for "+ids.length)};
@@ -471,7 +502,7 @@ $("b_go").onclick=function(){$("b_err").textContent="";
   }).catch(function(){$("b_go").disabled=false;$("b_err").textContent="Couldn't reach the server."})})};
 $("b_csv").onclick=function(){csv("chil-new-keys",["name","email","key","expires_at"],MADE.map(function(c){return [c.holder_name,c.holder_email,c.key,c.expires_at]}))};
 $("csv_act").onclick=function(){csv("chil-activity",["at","holder","key","action","result","ip","place"],actList().filter(actMatch).map(function(a){var l=byMask(a.key);return [a.at,l?who(l):"",a.key,a.action,a.result,a.ip,PLACES[a.ip]||""]}))};
-$("csv_dl").onclick=function(){csv("chil-downloads",["at","github_user","email","installer","version"],DATA.downloads.map(function(r){return [r.at,r.github_login,r.email,r.asset,r.version]}))};
+$("csv_dl").onclick=function(){csv("chil-downloads",["at","github_user","email","installer","version","ip","place"],DATA.downloads.map(function(r){return [r.at,r.github_login,r.email,r.asset,r.version,r.ip,PLACES[r.ip]||""]}))};
 $("chips").onclick=function(e){var f=e.target.dataset.f;if(f){FILTER=f;drawLic()}};
 $("achips").onclick=function(e){var f=e.target.dataset.f;if(f){AFILTER=f;ASHOW=100;drawAct()}};
 $("arange").onclick=function(e){var f=e.target.dataset.f;if(f){ARANGE=Number(f);ASHOW=100;drawAct()}};

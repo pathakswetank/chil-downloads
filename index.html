@@ -31,6 +31,12 @@
   section p, section li { color:var(--muted); font-size:15px; margin:6px 0; }
   section ul, section ol { padding-left:22px; margin:6px 0; }
   code { background:#eef1f6; padding:1px 6px; border-radius:5px; font-size:.92em; }
+  .gated[hidden], #req[hidden] { display:none; } #req { margin:0 0 22px; }
+  #req label { display:block; font-weight:600; font-size:14px; margin-top:12px; }
+  #req input, #req textarea { width:100%; margin-top:4px; border:1px solid var(--line); border-radius:8px; padding:9px 11px; font:15px inherit; color:var(--ink); background:#fff; }
+  #req button { margin-top:16px; background:var(--brand); color:#fff; border:0; font:600 15px inherit; padding:11px 20px; border-radius:8px; cursor:pointer; }
+  #req button:disabled { opacity:.6; }
+  #req .err { color:#bd3328; font-size:14px; }
   footer { text-align:center; color:var(--muted); font-size:13px; margin-top:28px; }
 </style>
 </head>
@@ -43,11 +49,23 @@
   </header>
 
   <div class="auth" id="auth">
-    <button class="gh" id="signin" type="button">Sign in with GitHub to download</button>
+    <button class="gh" id="signin" type="button">Sign in with GitHub</button>
     <div class="who" id="who" hidden>Signed in as <b id="login"></b> · <a href="#" id="signout">Sign out</a></div>
   </div>
 
-  <div class="cards">
+  <section id="req" hidden>
+    <h2 id="req_t">Request access</h2>
+    <p id="req_p">Downloads are by approval. Tell us who you are and we’ll review your request.</p>
+    <form id="req_f">
+      <label>Your name<input id="r_name" maxlength="120" required autocomplete="name"></label>
+      <label>Email<input id="r_email" type="email" maxlength="200" required autocomplete="email"></label>
+      <label>University, club or organisation<input id="r_org" maxlength="160" required autocomplete="organization"></label>
+      <label>What will you use CHIL for?<textarea id="r_reason" rows="3" maxlength="600" required></textarea></label>
+      <button type="submit" id="r_send">Send request</button> <span class="err" id="r_err"></span>
+    </form>
+  </section>
+
+  <div class="cards gated" hidden>
     <div class="card" id="card-mac-arm64">
       <div class="t"><b>macOS — Apple Silicon</b><span>M1, M2, M3, M4 Macs</span></div>
       <a class="btn off" id="dl-mac-arm64" href="#">Download</a>
@@ -61,9 +79,9 @@
       <a class="btn off" id="dl-win-x64" href="#">Download</a>
     </div>
   </div>
-  <p class="meta" id="meta">Looking up the latest version…</p>
+  <p class="meta" id="meta"></p>
 
-  <section>
+  <section class="gated" hidden>
     <h2>Before you install</h2>
     <ul>
       <li>You need a <b>licence key</b> from your administrator. Each key works on one computer.</li>
@@ -71,7 +89,7 @@
     </ul>
   </section>
 
-  <section>
+  <section class="gated" hidden>
     <h2>The first time you open it</h2>
     <p>The installer isn’t signed with a paid developer certificate yet, so your computer shows a security warning once. This is expected.</p>
     <p><b>Mac</b> — open the downloaded <code>.pkg</code>. macOS then shows a warning:</p>
@@ -88,7 +106,7 @@
     </ul>
   </section>
 
-  <footer>We record the GitHub account that downloads an installer, so we know who has the app.</footer>
+  <footer>We keep your GitHub account, the details you enter here and your IP address, so we know who has the app.</footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
@@ -115,7 +133,7 @@
     KEYS.forEach(function (k) {
       var b = document.getElementById("dl-" + k), a = assets && assets[k];
       b.classList.toggle("off", !(on && a));
-      b.textContent = !on ? "Sign in first" : a ? "Download (" + Math.round(a.size / 1048576) + " MB)" : "Not available yet";
+      b.textContent = !on ? (token ? "Needs approval" : "Sign in first") : a ? "Download (" + Math.round(a.size / 1048576) + " MB)" : "Not available yet";
     });
   }
   setButtons(false);
@@ -132,21 +150,50 @@
       var btn = this; btn.classList.add("off"); var old = btn.textContent; btn.textContent = "Starting…";
       call({ action: "get", asset: k }).then(function (r) {
         if (r.status === 200 && r.json.url) { meta.textContent = "Downloading " + r.json.name + "… check your Downloads folder."; location.href = r.json.url; }
+        else if (r.status === 403) showAccess({ status: r.json.status });
         else if (r.status === 429) meta.textContent = "Too many downloads in the last hour. Try again later.";
         else meta.textContent = "Couldn’t start the download. Please try again.";
       }).catch(function () { meta.textContent = "Couldn’t reach the server. Please try again."; })
-        .then(function () { btn.classList.remove("off"); btn.textContent = old; });
+        .then(function () { if ($("req").hidden) { btn.classList.remove("off"); btn.textContent = old; } });
     });
   });
 
-  sb.auth.getSession().then(function (res) {
-    var s = res.data && res.data.session;
-    if (!s) { meta.textContent = "Sign in with your GitHub account to see the downloads."; return; }
-    token = s.access_token;
-    var m = s.user.user_metadata || {};
-    document.getElementById("signin").hidden = true;
-    document.getElementById("who").hidden = false;
-    document.getElementById("login").textContent = "@" + (m.user_name || m.preferred_username || "you");
+  function $(id) { return document.getElementById(id); }
+  function gate(open) { var g = document.querySelectorAll(".gated"); for (var i = 0; i < g.length; i++) g[i].hidden = !open; }
+  function showAccess(j) {
+    gate(j.status === "approved");
+    var st = j.status, q = j.request || {};
+    if (st === "approved") { $("req").hidden = true; latest(); return; }
+    setButtons(false);
+    $("req").hidden = false;
+    $("req_f").hidden = st === "rejected";
+    $("req_t").textContent = st === "pending" ? "Your request is waiting for approval" : st === "rejected" ? "Your request wasn’t approved" : "Request access";
+    $("req_p").textContent = st === "pending" ? "Come back and sign in again once you’ve heard from us. You can update your details below."
+      : st === "rejected" ? "If you think this is a mistake, contact the person who sent you here."
+      : "Downloads are by approval. Tell us who you are and we’ll review your request.";
+    $("r_send").textContent = st === "pending" ? "Update request" : "Send request";
+    $("r_name").value = q.name || $("r_name").value; $("r_email").value = q.email || j.email || $("r_email").value;
+    $("r_org").value = q.organisation || $("r_org").value; $("r_reason").value = q.reason || $("r_reason").value;
+    meta.textContent = "";
+  }
+  function checkAccess() {
+    meta.textContent = "Checking your access…";
+    call({ action: "access" }).then(function (r) {
+      if (r.status !== 200) { meta.textContent = r.status === 401 ? "Please sign in again." : "Couldn’t check your access. Please try again."; return; }
+      showAccess(r.json);
+    }).catch(function () { meta.textContent = "Couldn’t reach the server. Please try again."; });
+  }
+  $("req_f").onsubmit = function (e) {
+    e.preventDefault();
+    var body = { action: "request", name: $("r_name").value, email: $("r_email").value, organisation: $("r_org").value, reason: $("r_reason").value };
+    $("r_send").disabled = true; $("r_err").textContent = "";
+    call(body).then(function (r) {
+      if (r.status !== 200) { $("r_err").textContent = r.status === 400 ? "Please fill in every field with a valid email." : "Couldn’t send it. Please try again."; return; }
+      showAccess({ status: r.json.status, request: body });
+    }).catch(function () { $("r_err").textContent = "Couldn’t reach the server."; })
+      .then(function () { $("r_send").disabled = false; });
+  };
+  function latest() {
     meta.textContent = "Looking up the latest version…";
     call({ action: "latest" }).then(function (r) {
       if (r.status !== 200) { meta.textContent = r.status === 401 ? "Please sign in again." : "Couldn’t look up the latest version."; return; }
@@ -155,6 +202,17 @@
       var d = r.json.published_at ? new Date(r.json.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : "";
       meta.textContent = n ? "Latest version " + r.json.version + (d ? " · released " + d : "") : "No installers are published yet. Please check back soon.";
     }).catch(function () { meta.textContent = "Couldn’t reach the server. Please try again."; });
+  }
+
+  sb.auth.getSession().then(function (res) {
+    var s = res.data && res.data.session;
+    if (!s) { meta.textContent = "Sign in with your GitHub account to request access."; return; }
+    token = s.access_token;
+    var m = s.user.user_metadata || {};
+    document.getElementById("signin").hidden = true;
+    document.getElementById("who").hidden = false;
+    document.getElementById("login").textContent = "@" + (m.user_name || m.preferred_username || "you");
+    checkAccess();
   });
 })();
 </script>
