@@ -38,7 +38,7 @@ label.f{display:block;font-weight:600;font-size:12px;color:var(--muted)} label.f
 fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0} fieldset label{display:flex;gap:8px;align-items:center}
 .att{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer} .att:last-child{border:0} .att b{flex:1;font-weight:600} .att small{color:var(--muted)}
 #shade{position:fixed;inset:0;background:#0b122055;z-index:10}
-#drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--bg);z-index:11;overflow:auto;padding:20px;box-shadow:-10px 0 30px #0b122030}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(780px,100%);background:var(--bg);z-index:11;overflow:auto;padding:0 20px 20px;box-shadow:-10px 0 30px #0b122030}
 .kv{display:grid;grid-template-columns:130px 1fr;gap:6px 10px} .kv span{color:var(--muted)} .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .mono{font-family:ui-monospace,Menlo,monospace}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:9px 16px;z-index:20}
@@ -53,6 +53,16 @@ dialog label{display:block;margin-top:14px} dialog label input{width:100%;margin
 .more{text-align:center;margin-top:10px}
 h3.sub{font-size:12px;margin:16px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em} .muted{color:var(--muted);font-size:12px}
 .stat b{white-space:nowrap}
+.dhead{position:sticky;top:0;background:var(--bg);z-index:2;padding-top:18px;margin-bottom:14px} .dhead h2{margin:0;font-size:19px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:12px} .tabs button{border:0;background:none;padding:8px 14px;font:600 13px inherit;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent} .tabs button.on{color:var(--brand);border-bottom-color:var(--brand)}
+.stats.four{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px} #drawer .stat b{font-size:22px} #drawer .cols{gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))} @media(max-width:700px){#drawer .cols{grid-template-columns:1fr}}
+.tag{display:inline-block;background:var(--soft);border-radius:6px;padding:1px 8px;margin:2px 0;font-size:12px;white-space:nowrap}
+.ov{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px} .ov.wide{grid-template-columns:minmax(0,2fr) minmax(0,1fr)} .ov .card{margin:0}
+@media(max-width:1000px){.ov,.ov.wide{grid-template-columns:minmax(0,1fr)}}
+button.stat{font:inherit;color:inherit;text-align:left;cursor:pointer} button.stat:hover,.alert:hover{border-color:var(--brand)}
+.alerts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px} .alert{display:flex;gap:8px;align-items:baseline;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 14px;font:600 12px inherit;color:var(--muted);cursor:pointer} .alert b{font-size:17px;color:var(--ink)} .alert.warn{background:var(--warnbg);color:var(--warn)} .alert.warn b{color:var(--warn)} .alert.bad{background:var(--badbg);color:var(--bad)} .alert.bad b{color:var(--bad)}
+.scroll{max-height:330px;overflow:auto} .att.two>div:first-child{flex:1;min-width:0} .att.two b{display:block} .att.two small{display:block;font-size:12px} .att .tags{text-align:right}
+.meter{display:block;flex:1;height:7px;border-radius:5px;background:#eef1f8;margin-top:4px} .meter i{display:block;height:100%;border-radius:5px;background:var(--brand)} .hb .meter{margin:0;height:10px}
 </style></head><body>
 <div id="login" class="login"><img src="logo.png" alt=""><h1>CHIL admin</h1><p id="lmsg">Sign in with the admin GitHub account.</p><button class="btn" id="signin">Sign in with GitHub</button></div>
 <div id="app" hidden>
@@ -63,13 +73,17 @@ h3.sub{font-size:12px;margin:16px 0 6px;color:var(--muted);text-transform:upperc
 <main>
 <div class="top"><h1 id="title">Overview</h1><span id="sub"></span></div>
 <div data-p="ov">
-  <div class="stats" id="stats"></div>
   <div class="chips" id="range"></div>
-  <div class="cols"><section class="card"><h2>Needs attention <em id="att_n"></em></h2><div id="att"></div></section>
-  <section class="card"><h2>Licence checks <em id="r_act"></em><span class="r legend"><span><i style="background:#2f6fdb"></i>OK</span><span><i style="background:#d9534a"></i>Failed</span></span></h2><div id="c_act"></div></section>
-  <section class="card"><h2>Time in use <em id="r_use"></em></h2><div id="c_use"></div></section>
-  <section class="card"><h2>Downloads <em id="r_dl"></em></h2><div id="c_dl"></div></section>
-  <section class="card"><h2>Latest release</h2><div id="rel"></div></section></div>
+  <div class="stats four" id="stats"></div>
+  <div class="alerts" id="alerts"></div>
+  <div class="ov wide"><section class="card"><h2>Time in use <em id="r_use"></em></h2><div id="c_use"></div></section>
+    <section class="card"><h2>Licences</h2><div id="c_state"></div></section></div>
+  <div class="ov"><section class="card"><h2>Needs attention <em id="att_n"></em></h2><div class="scroll" id="att"></div></section>
+    <section class="card"><h2>Most active <em>in the chosen days</em></h2><div class="scroll" id="top"></div></section></div>
+  <div class="ov"><section class="card"><h2>Licence checks <em id="r_act"></em><span class="r legend"><span><i style="background:#2f6fdb"></i>OK</span><span><i style="background:#d9534a"></i>Failed</span></span></h2><div id="c_act"></div></section>
+    <section class="card"><h2>Downloads <em id="r_dl"></em></h2><div id="c_dl"></div></section></div>
+  <div class="ov"><section class="card"><h2>From download to use</h2><div id="funnel"></div></section>
+    <section class="card"><h2>Latest release</h2><div id="rel"></div></section></div>
 </div>
 <div data-p="lic" hidden><section class="card">
   <h2>All licences <em id="licn"></em><span class="r"><input id="q" placeholder="Search name, email, notes, key"><button class="btn ghost" id="csv">Export CSV</button></span></h2>
@@ -215,36 +229,62 @@ function render(){
 }
 function drawOverview(){
   var d=DATA,L=d.licenses,n=function(id){return L.filter(FILTERS.filter(function(f){return f[0]===id})[0][2]).length};
-  var seen7=L.filter(function(l){return Date.now()-ts(l.last_seen_at)<7*DAY}).length,fails=d.activations.filter(function(a){return a.result!=="ok"}).length;
-  var mins=d.usage.reduce(function(s,u){return s+((u.counts||{}).active_minute||0)},0);
-  var dl7=d.downloads.filter(function(x){return Date.now()-ts(x.at)<7*DAY}).length;
-  $("stats").innerHTML=[["Licences",L.length,n("active")+" active · "+n("revoked")+" revoked","#2f6fdb"],["Used this week",seen7,(L.length?Math.round(seen7/L.length*100):0)+"% of licences","#17804a"],["Expiring soon",n("soon"),n("expired")+" already expired","#d98a00"],["Waiting to activate",n("unused"),"keys not used yet","#7a5cd0"],["Time in use",span(mins).replace(" min","m").replace(" h","h"),"last 90 days","#1f9a9a"],["Failed checks",fails,"of "+d.activations.length+" in 30 days",fails?"#bd3328":"#17804a"],["Downloads",d.downloads.length,dl7+" in the last 7 days","#4a5670"]]
-    .map(function(s){return '<div class="stat" style="--c:'+s[3]+'"><span>'+s[0]+"</span><b>"+s[1]+"</b><small>"+s[2]+"</small></div>"}).join("");
-  var att=[];
-  L.forEach(function(l){
-    if(l.status==="active"&&expired(l))att.push([l.id,"Expired",who(l),date(l.expires_at),"bad"]);
-    if(expSoon(l))att.push([l.id,"Expiring",who(l),date(l.expires_at),"warn"]);
-    var f=d.activations.filter(function(a){return a.key===l.key&&a.result!=="ok"&&Date.now()-ts(a.at)<7*DAY});
-    if(f.length)att.push([l.id,"Failed checks",who(l),f.length+" this week · "+words(f[0].result),"bad"]);
-    var sh=sharing(l);if(sh)att.push([l.id,"Possible sharing",who(l),sh,"bad"]);
-    var v=version(l.key),lv=latestVersion();if(l.status==="active"&&v&&newer(lv,v))att.push([l.id,"Old version",who(l),v+" · latest "+lv,""]);
-    if(quiet(l))att.push([l.id,"Quiet",who(l),"last seen "+ago(l.last_seen_at),"warn"]);
-    if(unused(l)&&Date.now()-ts(l.created_at)>7*DAY)att.push([l.id,"Not activated",who(l),"created "+ago(l.created_at),""]);
-  });
-  $("att_n").textContent=att.length||"";
-  $("att").innerHTML=att.length?att.slice(0,12).map(function(a){return '<div class="att" data-id="'+esc(a[0])+'">'+pill(a[1],a[4])+"<b>"+esc(a[2])+"</b><small>"+esc(a[3])+"</small></div>"}).join(""):'<div class="empty">All licences look fine.</div>';
-  var m=days(RANGE),local=function(t){return ymd(new Date(t))};
-  var per=function(list){var c=count(list,function(x){return local(x.at)});return m.map(function(k){return c[k]||0})};
-  chart("c_act",m,[{v:per(d.activations.filter(function(a){return a.result==="ok"})),c:"#2f6fdb",n:"ok"},{v:per(d.activations.filter(function(a){return a.result!=="ok"})),c:"#d9534a",n:"failed"}]);
+  var m=days(RANGE),local=function(t){return ymd(new Date(t))},per=function(list,keys){var c=count(list,function(x){return local(x.at)});return keys.map(function(k){return c[k]||0})};
   var h={};d.usage.forEach(function(u){h[u.day]=(h[u.day]||0)+((u.counts||{}).active_minute||0)});
-  chart("c_use",m,[{v:m.map(function(k){return h[k]||0}),c:"#1f9a9a",n:"min"}],span);
-  chart("c_dl",m,[{v:per(d.downloads),c:"#7a5cd0",n:"downloads"}]);
+  var total=function(keys){return keys.reduce(function(s,k){return s+(h[k]||0)},0)};
+  var dlIn=function(keys){var c=per(d.downloads,keys);return c.reduce(function(a,b){return a+b},0)};
+  // only 90 days are loaded, so there is nothing to compare a 90-day range with
+  var trend=function(now,before,fmt){return RANGE>=90?"last "+RANGE+" days":!before?"nothing in the "+RANGE+" days before":now===before?"same as the "+RANGE+" days before":(now>before?"▲ up":"▼ down")+" from "+fmt(before)};
+  var prev=RANGE<90?days(RANGE*2).slice(0,RANGE):[],mins=total(m),dls=dlIn(m),active=n("active"),seen7=L.filter(function(l){return Date.now()-ts(l.last_seen_at)<7*DAY}).length;
   $("range").innerHTML=[7,30,90].map(function(n){return '<button data-r="'+n+'" class="'+(RANGE===n?"on":"")+'">Last '+n+" days</button>"}).join("");
+  $("stats").innerHTML=[["lic:active","Active licences",active,L.length+" issued · "+n("revoked")+" revoked","#2f6fdb"],["lic:all","Used this week",seen7,(L.length?Math.round(seen7/L.length*100):0)+"% of licences","#17804a"],["use","Time in use",span(mins).replace(" min","m").replace(" h","h"),trend(mins,total(prev),span),"#1f9a9a"],["dl","Downloads",dls,trend(dls,dlIn(prev),String),"#7a5cd0"]]
+    .map(function(s){return '<button type="button" class="stat" data-go="'+s[0]+'" style="--c:'+s[4]+'"><span>'+s[1]+"</span><b>"+s[2]+"</b><small>"+esc(s[3])+"</small></button>"}).join("");
+  var fails=d.activations.filter(function(a){return a.result!=="ok"}).length;
+  $("alerts").innerHTML=[["lic:soon","Expiring in 30 days",n("soon"),"warn"],["lic:expired","Expired",n("expired"),"bad"],["lic:unused","Not activated",n("unused"),""],["lic:quiet","Quiet 14+ days",n("quiet"),"warn"],["act:failed","Failed checks, 30 days",fails,"bad"]]
+    .map(function(a){return '<button type="button" class="alert '+(a[2]?a[3]:"")+'" data-go="'+a[0]+'"><b>'+a[2]+"</b>"+a[1]+"</button>"}).join("");
+
+  // one line per licence, worst problems first
+  var rows=[];
+  L.forEach(function(l){
+    var tags=[],note=[],add=function(t,c,why,w){tags.push([t,c,w]);note.push(why)};
+    if(l.status==="active"&&expired(l))add("Expired","bad","expired "+date(l.expires_at),5);
+    var sh=sharing(l);if(sh)add("Possible sharing","bad",sh,6);
+    var f=d.activations.filter(function(a){return a.key===l.key&&a.result!=="ok"&&Date.now()-ts(a.at)<7*DAY});
+    if(f.length)add("Failed checks","bad",f.length+" failed this week",4);
+    if(expSoon(l))add("Expiring","warn","expires "+date(l.expires_at),3);
+    if(quiet(l))add("Quiet","warn","last seen "+ago(l.last_seen_at),2);
+    var v=version(l.key),lv=latestVersion();if(l.status==="active"&&v&&newer(lv,v))add("Old version","","on "+v+", latest "+lv,1);
+    if(unused(l)&&Date.now()-ts(l.created_at)>7*DAY)add("Not activated","","created "+ago(l.created_at),1);
+    if(tags.length)rows.push({l:l,tags:tags,note:note.join(" · "),w:Math.max.apply(null,tags.map(function(t){return t[2]}))});
+  });
+  rows.sort(function(a,b){return b.w-a.w||b.tags.length-a.tags.length});
+  $("att_n").textContent=rows.length?rows.length+(rows.length===1?" licence":" licences"):"";
+  $("att").innerHTML=rows.length?rows.map(function(r){return '<div class="att two" data-id="'+esc(r.l.id)+'"><div><b>'+esc(who(r.l))+"</b><small>"+esc(r.note)+'</small></div><div class="tags">'+r.tags.map(function(t){return pill(t[0],t[1])}).join(" ")+"</div></div>"}).join(""):'<div class="empty">All licences look fine.</div>';
+
+  var users=L.map(function(l){var t=addUp(usageByDay(l.key),m);return {l:l,mins:t.active_minute||0,events:t.event_coded||0}}).filter(function(x){return x.mins||x.events}).sort(function(a,b){return b.mins-a.mins}).slice(0,6);
+  var top=users.length?users[0].mins||1:1;
+  $("top").innerHTML=users.length?users.map(function(x){return '<div class="att two" data-id="'+esc(x.l.id)+'"><div><b>'+esc(who(x.l))+'</b><span class="meter"><i style="width:'+Math.max(2,x.mins/top*100)+'%"></i></span></div><div class="tags"><b>'+span(x.mins)+"</b><small>"+x.events+" events coded</small></div></div>"}).join(""):'<div class="empty">No usage in these days.</div>';
+
+  var state=count(L,function(l){return l.status!=="active"?"Revoked":expired(l)?"Expired":!l.machine_id?"Not activated":expSoon(l)?"Expiring soon":"Active"});
+  var kinds=[["Active","#17804a"],["Expiring soon","#d98a00"],["Not activated","#7a5cd0"],["Expired","#d9534a"],["Revoked","#9aa3b5"]].filter(function(k){return state[k[0]]});
+  draw("c_state",220,kinds.length,"No licences yet.",{type:"doughnut",data:{labels:kinds.map(function(k){return k[0]+" · "+state[k[0]]}),datasets:[{data:kinds.map(function(k){return state[k[0]]}),backgroundColor:kinds.map(function(k){return k[1]}),borderWidth:2}]},
+    options:{cutout:"64%",plugins:{legend:{position:"bottom",labels:{boxWidth:10,boxHeight:10}}}}});
+
+  var mc=days(Math.min(RANGE,30)); // checks are only loaded for 30 days
+  chart("c_act",mc,[{v:per(d.activations.filter(function(a){return a.result==="ok"}),mc),c:"#2f6fdb",n:"ok"},{v:per(d.activations.filter(function(a){return a.result!=="ok"}),mc),c:"#d9534a",n:"failed"}]);
+  chart("c_use",m,[{v:m.map(function(k){return h[k]||0}),c:"#1f9a9a",n:"min"}],span);
+  chart("c_dl",m,[{v:per(d.downloads,m),c:"#7a5cd0",n:"downloads"}]);
   $("r_dl").textContent="per day, "+RANGE+" days";$("r_use").textContent="minutes per day, "+RANGE+" days";$("r_act").textContent="per day, "+Math.min(RANGE,30)+" days"+(RANGE>30?" (checks are kept for 30)":"");
-  if(RANGE>30){var m30=days(30),c30=function(list){var c=count(list,function(x){return local(x.at)});return m30.map(function(k){return c[k]||0})};chart("c_act",m30,[{v:c30(d.activations.filter(function(a){return a.result==="ok"})),c:"#2f6fdb",n:"ok"},{v:c30(d.activations.filter(function(a){return a.result!=="ok"})),c:"#d9534a",n:"failed"}])}
+
+  var steps=[["Downloaded, 90 days",Object.keys(count(d.downloads,function(r){return r.github_login})).length],["Licences issued",L.length],["Activated",L.filter(function(l){return l.activated_at}).length],["Used this week",seen7]],big=Math.max.apply(null,steps.map(function(x){return x[1]}).concat([1]));
+  $("funnel").innerHTML=steps.map(function(x){return '<div class="hb"><span class="l">'+x[0]+'</span><span class="meter"><i style="width:'+Math.max(2,x[1]/big*100)+'%"></i></span><b>'+x[1]+"</b></div>"}).join("");
+
   var R=d.release,have=R?[["Mac, Apple Silicon",/mac-arm64\.(pkg|dmg)$/i],["Mac, Intel",/mac-x64\.(pkg|dmg)$/i],["Windows",/win-x64\.exe$/i]].map(function(x){var ok=R.assets.some(function(n){return x[1].test(n)});return '<div class="hb"><span class="l">'+x[0]+"</span>"+pill(ok?"ready":"missing",ok?"ok":"bad")+"</div>"}).join(""):"";
   $("rel").innerHTML=R?"<p style=\"margin:0 0 8px\"><b>"+esc(R.tag)+"</b> · published "+date(R.published_at)+"</p>"+have:'<div class="empty">Release details aren\'t available.</div>';
 }
+function goTo(e){var b=e.target.closest("[data-go]");if(!b)return;var go=b.dataset.go.split(":");
+  if(go[0]==="lic"){FILTER=go[1]||"all";$("q").value="";drawLic()}else if(go[0]==="act"){AFILTER=go[1]||"all";drawAct()}
+  show(go[0])}
 function shown(){
   var q=$("q").value.trim().toLowerCase(),f=FILTERS.filter(function(x){return x[0]===FILTER})[0][2],k=SORT[0];
   return DATA.licenses.filter(function(l){return f(l)&&(!q||[l.holder_name,l.holder_email,l.key,l.notes].join(" ").toLowerCase().indexOf(q)>-1)}).sort(function(a,b){
@@ -308,45 +348,61 @@ var FEAT={event_coded:"Events coded",event_deleted:"Events deleted",video_upload
   clip_generated:"Clips generated",playlist_exported:"Playlists exported",auto_code:"Auto-code runs",sensor_sync:"Sensor syncs",angle_sync:"Camera setup changes",
   workspace_created:"Workspaces created",workspace_deleted:"Workspaces deleted",workspace_exported:"Workspaces exported",workspace_imported:"Workspaces imported"};
 var PAGES={page_workspaces:"Workspaces",page_upload:"Upload data",page_coding:"Coding",page_clips:"Clips",page_settings:"Settings"};
-function useCard(l){
-  var u=use(l.key),head='<section class="card"><h2>Use <em>last 90 days</em></h2>';
-  if(!u.last)return head+'<div class="empty">No usage received.</div></section>';
-  var byDay={};DATA.usage.filter(function(x){return x.key===l.key}).forEach(function(x){var d=byDay[x.day]||(byDay[x.day]={});Object.keys(x.counts||{}).forEach(function(k){d[k]=(d[k]||0)+x.counts[k]})});
-  var list=Object.keys(byDay).sort().reverse(),timed=list.filter(function(d){return byDay[d].active_minute}).length;
-  var kv=function(rows){return '<div class="kv">'+rows.map(function(r){return "<span>"+esc(r[0])+"</span><div>"+esc(r[1])+"</div>"}).join("")+"</div>"};
-  var pick=function(names){return Object.keys(names).filter(function(k){return u.f[k]}).sort(function(a,b){return u.f[b]-u.f[a]}).map(function(k){return [names[k],u.f[k]]})};
-  var done=pick(FEAT),pages=pick(PAGES),never=Object.keys(FEAT).filter(function(k){return !u.f[k]&&!/deleted/.test(k)}).map(function(k){return FEAT[k].toLowerCase()});
-  return head+kv([["Time in use",span(u.mins)],["Days used",list.length],["Average per day",timed?span(Math.round(u.mins/timed)):"—"],["First seen",date(list[list.length-1])],["Last used",date(u.last)],["Version",u.ver]])+
-    '<h3 class="sub">Minutes per day, last 30 days</h3><div id="d_chart"></div>'+
-    '<h3 class="sub">Work done</h3>'+(done.length?kv(done):'<div class="muted">Nothing yet.</div>')+(never.length?'<p class="muted">Not used: '+esc(never.join(", "))+".</p>":"")+
-    (pages.length?'<h3 class="sub">Screens opened</h3>'+kv(pages):"")+"</section>"+
-    '<section class="card"><h2>Day by day <em>newest first</em></h2><table id="d_days"></table></section>';
+var DTAB="use", DRANGE=30;
+var usageByDay=function(key){var o={};DATA.usage.filter(function(x){return x.key===key}).forEach(function(x){var d=o[x.day]||(o[x.day]={});Object.keys(x.counts||{}).forEach(function(k){d[k]=(d[k]||0)+x.counts[k]})});return o};
+var addUp=function(byDay,keys){var t={};keys.forEach(function(k){var c=byDay[k]||{};Object.keys(c).forEach(function(n){t[n]=(t[n]||0)+c[n]})});return t};
+function useView(l){
+  if(!use(l.key).last)return '<section class="card"><div class="empty">No usage received from this licence yet.<br>It arrives with the app\'s licence check, at launch and every 3 hours.</div></section>';
+  return '<div class="chips" id="d_range"></div><div class="stats four" id="d_tiles"></div>'+
+    '<section class="card"><h2>Time in use <em>minutes per day</em></h2><div id="d_chart"></div></section>'+
+    '<div class="cols"><section class="card"><h2>Work done</h2><div id="d_work"></div></section><section class="card"><h2>Screens opened</h2><div id="d_screens"></div></section></div>'+
+    '<section class="card"><h2>Busiest weekdays <em>minutes</em></h2><div id="d_week"></div></section>'+
+    '<section class="card"><h2>Day by day <em>newest first</em></h2><table id="d_days"></table><p class="muted" id="d_never"></p></section>';
 }
-function useDetail(l){ // fills the chart and table that useCard leaves empty
-  if(!$("d_days"))return;
-  var byDay={};DATA.usage.filter(function(x){return x.key===l.key}).forEach(function(x){var d=byDay[x.day]||(byDay[x.day]={});Object.keys(x.counts||{}).forEach(function(k){d[k]=(d[k]||0)+x.counts[k]})});
-  var m=days(30);chart("d_chart",m,[{v:m.map(function(k){return (byDay[k]||{}).active_minute||0}),c:"#1f9a9a",n:"min"}],span);
-  table("d_days",["Day","Time","What was done"],Object.keys(byDay).sort().reverse().map(function(k){var c=byDay[k],
-    what=Object.keys(FEAT).filter(function(n){return c[n]}).map(function(n){return esc(FEAT[n])+" "+c[n]});
-    return [date(k),c.active_minute?span(c.active_minute):"under 1 min",what.join("<br>")||'<span class="muted">Only looked around</span>']}),"No days recorded.");
+function useDetail(l){ // fills what useView leaves empty, for the chosen range
+  if(!$("d_tiles"))return;
+  var byDay=usageByDay(l.key),m=days(DRANGE),t=addUp(byDay,m),used=m.filter(function(k){return byDay[k]}),mins=t.active_minute||0,events=t.event_coded||0;
+  $("d_range").innerHTML=[7,30,90].map(function(n){return '<button type="button" data-r="'+n+'" class="'+(DRANGE===n?"on":"")+'">Last '+n+" days</button>"}).join("");
+  var change="total";
+  if(DRANGE<90){var before=addUp(byDay,days(DRANGE*2).slice(0,DRANGE)).active_minute||0;
+    change=!before?"nothing in the "+DRANGE+" days before":mins===before?"same as the "+DRANGE+" days before":(mins>before?"▲ up":"▼ down")+" from "+span(before)+" the "+DRANGE+" days before"}
+  $("d_tiles").innerHTML=[["Time in use",span(mins),change,"#1f9a9a"],["Days used",used.length,"out of "+DRANGE,"#2f6fdb"],["Average per day used",span(used.length?Math.round(mins/used.length):0),use(l.key).ver,"#7a5cd0"],["Events coded",events,mins&&events?Math.round(events/mins*60)+" per hour in use":"none yet","#d98a00"]]
+    .map(function(c){return '<div class="stat" style="--c:'+c[3]+'"><span>'+c[0]+"</span><b>"+esc(c[1])+"</b><small>"+esc(c[2])+"</small></div>"}).join("");
+  chart("d_chart",m,[{v:m.map(function(k){return (byDay[k]||{}).active_minute||0}),c:"#1f9a9a",n:"min"}],span);
+  var pick=function(names){var o={};Object.keys(names).forEach(function(k){if(t[k])o[names[k]]=t[k]});return o};
+  bars("d_work",pick(FEAT),"Nothing in these days.");donut("d_screens",pick(PAGES),"None in these days.");
+  var names=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],week=names.map(function(){return 0});
+  m.forEach(function(k){var p=k.split("-");week[(new Date(p[0],p[1]-1,p[2]).getDay()+6)%7]+=(byDay[k]||{}).active_minute||0});
+  draw("d_week",150,week.some(Boolean),"Nothing in these days.",{type:"bar",data:{labels:names,datasets:[{data:week,backgroundColor:"#2f6fdb",borderRadius:4,maxBarThickness:36}]},
+    options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return " "+span(c.raw)}}}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,border:{display:false},grid:{color:"#eef1f8"},ticks:{precision:0,maxTicksLimit:4}}}}});
+  table("d_days",["Day","Time","What was done"],used.slice().reverse().map(function(k){var c=byDay[k],
+    what=Object.keys(FEAT).filter(function(n){return c[n]}).map(function(n){return '<span class="tag">'+esc(FEAT[n])+" <b>"+c[n]+"</b></span>"});
+    return [date(k),c.active_minute?span(c.active_minute):"under 1 min",what.join(" ")||'<span class="muted">Only looked around</span>']}),"Not used in these days.");
+  var never=Object.keys(FEAT).filter(function(k){return !t[k]&&!/deleted/.test(k)}).map(function(k){return FEAT[k].toLowerCase()});
+  $("d_never").textContent=never.length?"Not used in these days: "+never.join(", ")+".":"";
 }
+function drawerTab(t){DTAB=t;all("#drawer [data-dp]").forEach(function(p){p.hidden=p.dataset.dp!==t});all("#d_tabs button").forEach(function(b){b.classList.toggle("on",b.dataset.tab===t)})}
 function openDrawer(id){
-  var l=DATA.licenses.filter(function(x){return x.id===id})[0];if(!l){closeDrawer();return}OPEN=id;
-  var u=use(l.key),acts=DATA.activations.filter(function(a){return a.key===l.key}),dls=DATA.downloads.filter(function(r){return l.holder_email&&r.email&&r.email.toLowerCase()===l.holder_email.toLowerCase()});
-  $("drawer").innerHTML='<div class="row" style="margin-bottom:12px"><h2 style="margin:0;font-size:18px;flex:1">'+esc(who(l))+" "+statePill(l)+'</h2><button class="btn ghost sm" data-d="close">Close</button></div>'+
-    '<section class="card"><div class="row" style="margin-bottom:10px"><b class="mono" style="flex:1">'+esc(l.key_full||l.key)+'</b><button class="btn sm" data-d="copy">Copy key</button></div>'+(l.holder_email?'<div class="row" style="margin-bottom:10px"><button class="btn ghost sm" data-d="mailkey">Email key</button><button class="btn ghost sm" data-d="mailrenew">Email renewal reminder</button></div>':"")+'<div class="kv"><span>Machine</span><div>'+(l.machine_id?"Activated on one computer":"Not activated yet")+"</div><span>Activated</span><div>"+date(l.activated_at)+"</div><span>Last seen</span><div>"+ago(l.last_seen_at)+"</div><span>Created</span><div>"+date(l.created_at)+"</div><span>Downloads</span><div>"+dls.length+"</div></div></section>"+
+  var l=DATA.licenses.filter(function(x){return x.id===id})[0];if(!l){closeDrawer();return}if(OPEN!==id){DTAB="use";$("drawer").scrollTop=0}OPEN=id;
+  var acts=DATA.activations.filter(function(a){return a.key===l.key}),dls=DATA.downloads.filter(function(r){return l.holder_email&&r.email&&r.email.toLowerCase()===l.holder_email.toLowerCase()});
+  var failed=acts.filter(function(a){return a.result!=="ok"}).length,ips=Object.keys(count(acts.filter(function(a){return a.ip}),function(a){return a.ip})).length;
+  $("drawer").innerHTML='<div class="dhead"><div class="row"><div style="flex:1"><h2>'+esc(who(l))+" "+statePill(l)+'</h2><div class="muted">'+esc(l.holder_email||"no email")+" · last seen "+ago(l.last_seen_at)+'</div></div><button class="btn ghost sm" data-d="close">Close</button></div>'+
+    '<div class="tabs" id="d_tabs"><button type="button" data-tab="use">Analytics</button><button type="button" data-tab="lic">Licence</button><button type="button" data-tab="act">Activity</button></div></div>'+
+    '<div data-dp="use">'+useView(l)+"</div>"+
+    '<div data-dp="lic"><section class="card"><div class="row" style="margin-bottom:10px"><b class="mono" style="flex:1">'+esc(l.key_full||l.key)+'</b><button class="btn sm" data-d="copy">Copy key</button></div>'+(l.holder_email?'<div class="row" style="margin-bottom:10px"><button class="btn ghost sm" data-d="mailkey">Email key</button><button class="btn ghost sm" data-d="mailrenew">Email renewal reminder</button></div>':"")+'<div class="kv"><span>Machine</span><div>'+(l.machine_id?"Activated on one computer":"Not activated yet")+"</div><span>Activated</span><div>"+date(l.activated_at)+"</div><span>Created</span><div>"+date(l.created_at)+"</div><span>Downloads</span><div>"+dls.length+"</div></div></section>"+
     '<section class="card"><h2>Expiry <em>'+(l.expires_at?date(l.expires_at):"never expires")+'</em></h2><div class="row"><input type="date" id="d_date" value="'+(l.expires_at?ymd(new Date(l.expires_at)):"")+'"><button class="btn sm" data-d="setdate">Save date</button></div><div class="row" style="margin-top:8px"><button class="btn ghost sm" data-add="30">+30 days</button><button class="btn ghost sm" data-add="180">+6 months</button><button class="btn ghost sm" data-add="365">+1 year</button><button class="btn ghost sm" data-d="never">Never expires</button></div></section>'+
     '<section class="card"><h2>Details</h2><form id="d_form" style="display:grid;gap:8px"><label class="f">Name<input id="d_name" value="'+esc(l.holder_name)+'"></label><label class="f">Email<input id="d_email" type="email" value="'+esc(l.holder_email)+'"></label><label class="f">Notes<textarea id="d_notes" rows="2">'+esc(l.notes)+'</textarea></label><div><button class="btn sm" type="submit">Save details</button></div></form></section>'+
     (l.apps?'<section class="card"><h2>Apps</h2><fieldset id="d_apps"></fieldset><div style="margin-top:8px"><button class="btn sm" data-d="apps">Save apps</button></div></section>':"")+
-    useCard(l)+
-    '<section class="card"><h2>Recent checks <em>30 days</em></h2><table id="d_act"></table></section>'+
-    '<section class="card"><h2>Actions</h2><div class="row">'+(l.machine_id?'<button class="btn ghost sm" data-d="release">Move to another computer</button>':"")+(l.status==="active"?'<button class="btn danger sm" data-d="revoke">Revoke</button>':'<button class="btn ghost sm" data-d="reinstate">Reinstate</button>')+'<button class="btn danger sm" data-d="delete">Delete</button></div></section>'+
-    (DATA.log?'<section class="card"><h2>History of this licence</h2><table id="d_log"></table></section>':"");
+    '<section class="card"><h2>Actions</h2><div class="row">'+(l.machine_id?'<button class="btn ghost sm" data-d="release">Move to another computer</button>':"")+(l.status==="active"?'<button class="btn danger sm" data-d="revoke">Revoke</button>':'<button class="btn ghost sm" data-d="reinstate">Reinstate</button>')+'<button class="btn danger sm" data-d="delete">Delete</button></div></section></div>'+
+    '<div data-dp="act"><div class="stats four">'+[["Checks",acts.length,"last 30 days","#2f6fdb"],["Failed",failed,failed?"see below":"none","#bd3328"],["Addresses",ips,"different IPs","#7a5cd0"]].map(function(c){return '<div class="stat" style="--c:'+c[3]+'"><span>'+c[0]+"</span><b>"+c[1]+"</b><small>"+c[2]+"</small></div>"}).join("")+"</div>"+
+    '<section class="card"><h2>Recent checks <em>newest first</em></h2><table id="d_act"></table></section>'+
+    (DATA.log?'<section class="card"><h2>Changes to this licence</h2><table id="d_log"></table></section>':"")+"</div>";
   if(DATA.log)table("d_log",["When","Licence","Change","Detail","By"],logRows(DATA.log.filter(function(h){return h.license_id===l.id})),"No changes recorded.");
-  table("d_act",["When","Result","IP"],acts.slice(0,15).map(function(a){return [ago(a.at),pill(words(a.result),a.result==="ok"?"ok":"bad"),esc(a.ip||"—")+'<small class="geo" data-ip="'+esc(a.ip||"")+'"></small>']}),"None in the last 30 days.");
-  useDetail(l);
+  table("d_act",["When","Event","Result","IP and place"],acts.slice(0,30).map(function(a){return [ago(a.at),esc(ACTS[a.action]||a.action),pill(why(a.result),a.result==="ok"?"ok":"bad"),esc(a.ip||"—")+'<small class="geo" data-ip="'+esc(a.ip||"")+'"></small>']}),"None in the last 30 days.");
   if(l.apps)boxes("d_apps",l.apps);
-  $("drawer").hidden=false;$("shade").hidden=false;geo();
+  drawerTab(DTAB);$("drawer").hidden=false;$("shade").hidden=false;useDetail(l);geo();
+  $("d_tabs").onclick=function(e){var t=e.target.dataset.tab;if(t)drawerTab(t)};
+  if($("d_range"))$("d_range").onclick=function(e){var r=e.target.dataset.r;if(r){DRANGE=Number(r);useDetail(l)}e.stopPropagation()};
   $("d_form").onsubmit=function(e){e.preventDefault();change({action:"set_details",id:id,holder_name:$("d_name").value,holder_email:$("d_email").value,notes:$("d_notes").value},"Details saved")};
 }
 function ask(o,yes){var d=$("ask"),ok=$("ask_ok"),box=$("ask_in");
@@ -390,6 +446,7 @@ $("signin").onclick=function(){sb.auth.signInWithOAuth({provider:"github",option
 $("signout").onclick=function(){sb.auth.signOut().then(function(){location.reload()})};
 $("refresh").onclick=load;
 $("q").oninput=drawLic;
+$("stats").onclick=$("alerts").onclick=goTo;
 $("range").onclick=function(e){var r=e.target.dataset.r;if(r){RANGE=Number(r);drawOverview()}};
 function bulkExpiry(at){var ids=Object.keys(SEL);if(!ids.length)return;
   var go=function(){change({action:"bulk_expiry",ids:ids,expires_at:at?at.toISOString():null},"Expiry saved for "+ids.length)};
@@ -426,7 +483,7 @@ $("lic").onclick=function(e){
   if(e.target.id==="sel_all"){var on=e.target.checked;all("#lic .sel").forEach(function(c){c.checked=on;if(on)SEL[c.value]=1;else delete SEL[c.value]});drawBulk();return}
   if(e.target.classList.contains("sel")){if(e.target.checked)SEL[e.target.value]=1;else delete SEL[e.target.value];drawBulk();return}
   if(e.target.closest("td")&&e.target.closest("td").cellIndex===0)return;var s=e.target.closest("th[data-s]");if(s){SORT=[s.dataset.s,SORT[0]===s.dataset.s?-SORT[1]:1];drawLic();return}var r=e.target.closest("tr[data-id]");if(r)openDrawer(r.dataset.id)};
-["att","ulic"].forEach(function(id){$(id).onclick=function(e){var r=e.target.closest("[data-id]");if(r)openDrawer(r.dataset.id)}});
+["att","top","ulic"].forEach(function(id){$(id).onclick=function(e){var r=e.target.closest("[data-id]");if(r)openDrawer(r.dataset.id)}});
 $("csv").onclick=function(){var cols=["holder_name","holder_email","key","status","activated_at","last_seen_at","expires_at","created_at","notes"];
   csv("chil-licences",cols,shown().map(function(l){return cols.map(function(c){return l[c]})}))};
 function fillFrom(i){var p=PEOPLE[i];if(!p)return;$("n_name").value=p.login;$("n_email").value=p.email;$("n_name").focus()}
