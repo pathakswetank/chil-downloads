@@ -53,6 +53,7 @@ dialog label{display:block;margin-top:14px} dialog label input{width:100%;margin
 .bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-bottom:12px} .bar .chips{margin:0} .tog{margin-left:auto;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;display:flex;gap:6px;align-items:center}
 .feed tr.day td{background:var(--bg);font-weight:700;font-size:12px;color:var(--muted);padding-top:7px;padding-bottom:7px;cursor:default} .feed tr.bad td:first-child{box-shadow:inset 3px 0 0 var(--bad)} .feed tr[data-id]{cursor:pointer}
 .more{text-align:center;margin-top:10px}
+h3.sub{font-size:12px;margin:16px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em} .muted{color:var(--muted);font-size:12px}
 </style></head><body>
 <div id="login" class="login"><img src="logo.png" alt=""><h1>CHIL admin</h1><p id="lmsg">Sign in with the admin GitHub account.</p><button class="btn" id="signin">Sign in with GitHub</button></div>
 <div id="app" hidden>
@@ -284,21 +285,48 @@ function drawDl(){
 
 /* ── one licence ── */
 function closeDrawer(){OPEN=null;$("drawer").hidden=true;$("shade").hidden=true}
+// The counters the app sends, in words. PAGES are screens opened; everything else is work done.
+var FEAT={event_coded:"Events coded",event_deleted:"Events deleted",video_upload:"Videos uploaded",session_created:"Coding sessions created",sensor_import:"Sensor imports",waveform_upload:"Waveform uploads",
+  clip_generated:"Clips generated",playlist_exported:"Playlists exported",auto_code:"Auto-code runs",sensor_sync:"Sensor syncs",angle_sync:"Angle syncs",
+  workspace_created:"Workspaces created",workspace_deleted:"Workspaces deleted",workspace_exported:"Workspaces exported",workspace_imported:"Workspaces imported"};
+var PAGES={page_workspaces:"Workspaces",page_upload:"Upload data",page_coding:"Coding",page_clips:"Clips",page_settings:"Settings"};
+function useCard(l){
+  var u=use(l.key),head='<section class="card"><h2>Use <em>last 90 days</em></h2>';
+  if(!u.last)return head+'<div class="empty">No usage received.</div></section>';
+  var byDay={};DATA.usage.filter(function(x){return x.key===l.key}).forEach(function(x){var d=byDay[x.day]||(byDay[x.day]={});Object.keys(x.counts||{}).forEach(function(k){d[k]=(d[k]||0)+x.counts[k]})});
+  var list=Object.keys(byDay).sort().reverse(),timed=list.filter(function(d){return byDay[d].active_minute}).length;
+  var kv=function(rows){return '<div class="kv">'+rows.map(function(r){return "<span>"+esc(r[0])+"</span><div>"+esc(r[1])+"</div>"}).join("")+"</div>"};
+  var pick=function(names){return Object.keys(names).filter(function(k){return u.f[k]}).sort(function(a,b){return u.f[b]-u.f[a]}).map(function(k){return [names[k],u.f[k]]})};
+  var done=pick(FEAT),pages=pick(PAGES),never=Object.keys(FEAT).filter(function(k){return !u.f[k]&&!/deleted/.test(k)}).map(function(k){return FEAT[k].toLowerCase()});
+  return head+kv([["Time in use",span(u.mins)],["Days used",list.length],["Average per day",timed?span(Math.round(u.mins/timed)):"—"],["First seen",date(list[list.length-1])],["Last used",date(u.last)],["Version",u.ver]])+
+    '<h3 class="sub">Minutes per day, last 30 days</h3><div id="d_chart"></div>'+
+    '<h3 class="sub">Work done</h3>'+(done.length?kv(done):'<div class="muted">Nothing yet.</div>')+(never.length?'<p class="muted">Not used: '+esc(never.join(", "))+".</p>":"")+
+    (pages.length?'<h3 class="sub">Screens opened</h3>'+kv(pages):"")+"</section>"+
+    '<section class="card"><h2>Day by day <em>newest first</em></h2><table id="d_days"></table></section>';
+}
+function useDetail(l){ // fills the chart and table that useCard leaves empty
+  if(!$("d_days"))return;
+  var byDay={};DATA.usage.filter(function(x){return x.key===l.key}).forEach(function(x){var d=byDay[x.day]||(byDay[x.day]={});Object.keys(x.counts||{}).forEach(function(k){d[k]=(d[k]||0)+x.counts[k]})});
+  var m=days(30);chart("d_chart",m,[{v:m.map(function(k){return (byDay[k]||{}).active_minute||0}),c:"#1f9a9a",n:"min"}]);
+  table("d_days",["Day","Time","What was done"],Object.keys(byDay).sort().reverse().map(function(k){var c=byDay[k],
+    what=Object.keys(FEAT).filter(function(n){return c[n]}).map(function(n){return esc(FEAT[n])+" "+c[n]});
+    return [date(k),c.active_minute?span(c.active_minute):"under 1 min",what.join("<br>")||'<span class="muted">Only looked around</span>']}),"No days recorded.");
+}
 function openDrawer(id){
   var l=DATA.licenses.filter(function(x){return x.id===id})[0];if(!l){closeDrawer();return}OPEN=id;
   var u=use(l.key),acts=DATA.activations.filter(function(a){return a.key===l.key}),dls=DATA.downloads.filter(function(r){return l.holder_email&&r.email&&r.email.toLowerCase()===l.holder_email.toLowerCase()});
-  var f=Object.keys(u.f).filter(function(k){return k!=="active_minute"}).sort(function(a,b){return u.f[b]-u.f[a]});
   $("drawer").innerHTML='<div class="row" style="margin-bottom:12px"><h2 style="margin:0;font-size:18px;flex:1">'+esc(who(l))+" "+statePill(l)+'</h2><button class="btn ghost sm" data-d="close">Close</button></div>'+
     '<section class="card"><div class="row" style="margin-bottom:10px"><b class="mono" style="flex:1">'+esc(l.key_full||l.key)+'</b><button class="btn sm" data-d="copy">Copy key</button></div>'+(l.holder_email?'<div class="row" style="margin-bottom:10px"><button class="btn ghost sm" data-d="mailkey">Email key</button><button class="btn ghost sm" data-d="mailrenew">Email renewal reminder</button></div>':"")+'<div class="kv"><span>Machine</span><div>'+(l.machine_id?"Activated on one computer":"Not activated yet")+"</div><span>Activated</span><div>"+date(l.activated_at)+"</div><span>Last seen</span><div>"+ago(l.last_seen_at)+"</div><span>Created</span><div>"+date(l.created_at)+"</div><span>Downloads</span><div>"+dls.length+"</div></div></section>"+
     '<section class="card"><h2>Expiry <em>'+(l.expires_at?date(l.expires_at):"never expires")+'</em></h2><div class="row"><input type="date" id="d_date" value="'+(l.expires_at?ymd(new Date(l.expires_at)):"")+'"><button class="btn sm" data-d="setdate">Save date</button></div><div class="row" style="margin-top:8px"><button class="btn ghost sm" data-add="30">+30 days</button><button class="btn ghost sm" data-add="180">+6 months</button><button class="btn ghost sm" data-add="365">+1 year</button><button class="btn ghost sm" data-d="never">Never expires</button></div></section>'+
     '<section class="card"><h2>Details</h2><form id="d_form" style="display:grid;gap:8px"><label class="f">Name<input id="d_name" value="'+esc(l.holder_name)+'"></label><label class="f">Email<input id="d_email" type="email" value="'+esc(l.holder_email)+'"></label><label class="f">Notes<textarea id="d_notes" rows="2">'+esc(l.notes)+'</textarea></label><div><button class="btn sm" type="submit">Save details</button></div></form></section>'+
     (l.apps?'<section class="card"><h2>Apps</h2><fieldset id="d_apps"></fieldset><div style="margin-top:8px"><button class="btn sm" data-d="apps">Save apps</button></div></section>':"")+
-    '<section class="card"><h2>Use <em>last 90 days</em></h2>'+(u.last?'<div class="kv"><span>Time in use</span><div>'+span(u.mins)+"</div><span>Last used</span><div>"+date(u.last)+"</div><span>Version</span><div>"+esc(u.ver)+"</div>"+f.map(function(k){return "<span>"+esc(words(k))+"</span><div>"+u.f[k]+"</div>"}).join("")+"</div>":'<div class="empty">No usage received.</div>')+"</section>"+
+    useCard(l)+
     '<section class="card"><h2>Recent checks <em>30 days</em></h2><table id="d_act"></table></section>'+
     '<section class="card"><h2>Actions</h2><div class="row">'+(l.machine_id?'<button class="btn ghost sm" data-d="release">Move to another computer</button>':"")+(l.status==="active"?'<button class="btn danger sm" data-d="revoke">Revoke</button>':'<button class="btn ghost sm" data-d="reinstate">Reinstate</button>')+'<button class="btn danger sm" data-d="delete">Delete</button></div></section>'+
     (DATA.log?'<section class="card"><h2>History of this licence</h2><table id="d_log"></table></section>':"");
   if(DATA.log)table("d_log",["When","Licence","Change","Detail","By"],logRows(DATA.log.filter(function(h){return h.license_id===l.id})),"No changes recorded.");
   table("d_act",["When","Result","IP"],acts.slice(0,15).map(function(a){return [ago(a.at),pill(words(a.result),a.result==="ok"?"ok":"bad"),esc(a.ip||"—")+'<small class="geo" data-ip="'+esc(a.ip||"")+'"></small>']}),"None in the last 30 days.");
+  useDetail(l);
   if(l.apps)boxes("d_apps",l.apps);
   $("drawer").hidden=false;$("shade").hidden=false;geo();
   $("d_form").onsubmit=function(e){e.preventDefault();change({action:"set_details",id:id,holder_name:$("d_name").value,holder_email:$("d_email").value,notes:$("d_notes").value},"Details saved")};
