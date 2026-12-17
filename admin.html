@@ -84,6 +84,8 @@ aside button i.hot{background:#d98a00;color:#fff} table.wrap td{white-space:norm
     <section class="card"><h2>Most active <em>in the chosen days</em></h2><div class="scroll" id="top"></div></section></div>
   <div class="ov"><section class="card"><h2>Licence checks <em id="r_act"></em><span class="r legend"><span><i style="background:#2f6fdb"></i>OK</span><span><i style="background:#d9534a"></i>Failed</span></span></h2><div id="c_act"></div></section>
     <section class="card"><h2>Downloads <em id="r_dl"></em></h2><div id="c_dl"></div></section></div>
+  <div class="ov"><section class="card"><h2>Active licences per week <em>used the app that week</em></h2><div id="c_wk"></div></section>
+    <section class="card"><h2>Problems reported <em>last 30 days</em></h2><div id="prob"></div></section></div>
   <div class="ov"><section class="card"><h2>From download to use</h2><div id="funnel"></div></section>
     <section class="card"><h2>Latest release</h2><div id="rel"></div></section></div>
 </div>
@@ -257,6 +259,9 @@ function drawOverview(){
     if(expSoon(l))add("Expiring","warn","expires "+date(l.expires_at),3);
     if(quiet(l))add("Quiet","warn","last seen "+ago(l.last_seen_at),2);
     var v=version(l.key),lv=latestVersion();if(l.status==="active"&&v&&newer(lv,v))add("Old version","","on "+v+", latest "+lv,1);
+    var ub=usageByDay(l.key),u30=addUp(ub,days(30)),u90=addUp(ub,days(90)),bad=Object.keys(u30).filter(function(k){return PROBLEM.test(k)}).reduce(function(n,k){return n+u30[k]},0);
+    if(bad)add("Problems","bad",bad+" problem"+(bad===1?"":"s")+" in 30 days (failed exports or imports, low disk)",4);
+    if(l.status==="active"&&(u90.event_coded||0)>=50&&!u90.workspace_exported)add("No backup","warn","coded "+u90.event_coded+" events, never exported a workspace",2);
     if(unused(l)&&Date.now()-ts(l.created_at)>7*DAY)add("Not activated","","created "+ago(l.created_at),1);
     if(tags.length)rows.push({l:l,tags:tags,note:note.join(" · "),w:Math.max.apply(null,tags.map(function(t){return t[2]}))});
   });
@@ -279,9 +284,15 @@ function drawOverview(){
   chart("c_dl",m,[{v:per(d.downloads,m),c:"#7a5cd0",n:"downloads"}]);
   $("r_dl").textContent="per day, "+RANGE+" days";$("r_use").textContent="minutes per day, "+RANGE+" days";$("r_act").textContent="per day, "+Math.min(RANGE,30)+" days"+(RANGE>30?" (checks are kept for 30)":"");
 
-  var steps=[["Downloaded, 90 days",Object.keys(count(d.downloads,function(r){return r.github_login})).length],["Licences issued",L.length],["Activated",L.filter(function(l){return l.activated_at}).length],["Used this week",seen7]],big=Math.max.apply(null,steps.map(function(x){return x[1]}).concat([1]));
+  var coded=function(min){return L.filter(function(l){return (addUp(usageByDay(l.key),days(90)).event_coded||0)>=min}).length};
+  var steps=[["Downloaded, 90 days",Object.keys(count(d.downloads,function(r){return r.github_login})).length],["Licences issued",L.length],["Activated",L.filter(function(l){return l.activated_at}).length],["Used this week",seen7],["Coded an event",coded(1)],["Coded 100+ events",coded(100)]],big=Math.max.apply(null,steps.map(function(x){return x[1]}).concat([1]));
   $("funnel").innerHTML=steps.map(function(x){return '<div class="hb"><span class="l">'+x[0]+'</span><span class="meter"><i style="width:'+Math.max(2,x[1]/big*100)+'%"></i></span><b>'+x[1]+"</b></div>"}).join("");
 
+  var wk=[],wl=[];for(var w=11;w>=0;w--){var win=days(7*(w+1)).slice(0,7);wl.push(w?w+" wk ago":"this week");wk.push(L.filter(function(l){var b=usageByDay(l.key);return win.some(function(k){return b[k]})}).length)}
+  draw("c_wk",170,wk.some(Boolean),"No usage yet.",{type:"bar",data:{labels:wl,datasets:[{data:wk,backgroundColor:"#17804a",borderRadius:4,maxBarThickness:30}]},
+    options:{plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,maxTicksLimit:6}},y:{beginAtZero:true,border:{display:false},grid:{color:"#eef1f8"},ticks:{precision:0,maxTicksLimit:4}}}}});
+  var pr={};d.usage.forEach(function(u){if(Date.now()-ts(u.day)>30*DAY)return;Object.keys(u.counts||{}).forEach(function(k){if(PROBLEM.test(k))pr[FEAT[k]||words(k)]=(pr[FEAT[k]||words(k)]||0)+u.counts[k]})});
+  bars("prob",pr,"No problems reported in 30 days.");
   var R=d.release,have=R?[["Mac, Apple Silicon",/mac-arm64\.(pkg|dmg)$/i],["Mac, Intel",/mac-x64\.(pkg|dmg)$/i],["Windows",/win-x64\.exe$/i]].map(function(x){var ok=R.assets.some(function(n){return x[1].test(n)});return '<div class="hb"><span class="l">'+x[0]+"</span>"+pill(ok?"ready":"missing",ok?"ok":"bad")+"</div>"}).join(""):"";
   $("rel").innerHTML=R?"<p style=\"margin:0 0 8px\"><b>"+esc(R.tag)+"</b> · published "+date(R.published_at)+"</p>"+have:'<div class="empty">Release details aren\'t available.</div>';
 }
@@ -327,6 +338,7 @@ function drawAct(){
   $("act").innerHTML=rows.length?"<thead><tr><th>Time</th><th>Licence</th><th>Event</th><th>Result</th><th>IP and place</th></tr></thead><tbody>"+body+"</tbody>":'<tbody><tr><td><div class="empty">Nothing matches.</div></td></tr></tbody>';
   $("a_count").textContent=rows.length?"showing "+Math.min(ASHOW,rows.length)+" of "+rows.length+" rows":"";$("a_more").hidden=rows.length<=ASHOW;geo();
 }
+var PROBLEM=/failed|disk_full|low_disk/; // counters that mean something went wrong
 var net=function(c){return (c.event_coded||0)-(c.event_deleted||0)}; // coded minus deleted
 function drawUse(){
   var f={},v={};DATA.usage.forEach(function(u){var k=(u.app_version||"?")+" · "+os(u.os);v[k]=(v[k]||0)+1;Object.keys(u.counts||{}).forEach(function(n){if(n!=="active_minute"){var name=FEAT[n]||(PAGES[n]?PAGES[n]+" screen":words(n));f[name]=(f[name]||0)+u.counts[n]}})});
@@ -375,7 +387,7 @@ function drawDl(){
 /* ── one licence ── */
 function closeDrawer(){OPEN=null;$("drawer").hidden=true;$("shade").hidden=true}
 // The counters the app sends, in words. PAGES are screens opened; everything else is work done.
-var FEAT={event_coded:"Events coded",event_deleted:"Events deleted",video_upload:"Videos uploaded",session_created:"Coding sessions created",sensor_import:"Sensor imports",waveform_upload:"Waveform uploads",
+var FEAT={event_coded:"Events coded",event_deleted:"Events deleted",video_upload:"Videos uploaded",video_import_failed:"Video imports that failed",video_import_disk_full:"Video imports stopped by a full disk",clip_generated_failed:"Clip exports that failed",playlist_exported_failed:"Playlist exports that failed",sensor_sync_failed:"Sensor syncs that failed",auto_code_failed:"Auto-code runs that failed",low_disk_warning:"Starts with under 5 GB free",fullscreen_used:"Fullscreen coding opened",loop_used:"Loop turned on",queue_played:"Event queues played",speed_changed:"Playback speed changed",session_created:"Coding sessions created",sensor_import:"Sensor imports",waveform_upload:"Waveform uploads",
   clip_generated:"Clips generated",playlist_exported:"Playlists exported",auto_code:"Auto-code runs",sensor_sync:"Sensor syncs",angle_sync:"Camera setup changes",
   workspace_created:"Workspaces created",workspace_deleted:"Workspaces deleted",workspace_exported:"Workspaces exported",workspace_imported:"Workspaces imported"};
 var PAGES={page_workspaces:"Workspaces",page_upload:"Upload data",page_coding:"Coding",page_clips:"Clips",page_settings:"Settings"};
@@ -415,7 +427,7 @@ function useDetail(l){ // fills what useView leaves empty, for the chosen range
   table("d_days",["Day","Time","What was done"],used.slice().reverse().map(function(k){var c=byDay[k],
     what=Object.keys(FEAT).filter(function(n){return c[n]}).map(function(n){return '<span class="tag">'+esc(FEAT[n])+" <b>"+c[n]+"</b></span>"});
     return [date(k),c.active_minute?span(c.active_minute):"under 1 min",what.join(" ")||'<span class="muted">Only looked around</span>']}),"Not used in these days.");
-  var never=Object.keys(FEAT).filter(function(k){return !t[k]&&!/deleted/.test(k)}).map(function(k){return FEAT[k].toLowerCase()});
+  var never=Object.keys(FEAT).filter(function(k){return !t[k]&&!/deleted|failed|full|warning/.test(k)}).map(function(k){return FEAT[k].toLowerCase()});
   $("d_never").textContent=never.length?"Not used in these days: "+never.join(", ")+".":"";
 }
 function drawerTab(t){DTAB=t;all("#drawer [data-dp]").forEach(function(p){p.hidden=p.dataset.dp!==t});all("#d_tabs button").forEach(function(b){b.classList.toggle("on",b.dataset.tab===t)})}
