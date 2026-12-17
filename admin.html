@@ -327,11 +327,12 @@ function drawAct(){
   $("act").innerHTML=rows.length?"<thead><tr><th>Time</th><th>Licence</th><th>Event</th><th>Result</th><th>IP and place</th></tr></thead><tbody>"+body+"</tbody>":'<tbody><tr><td><div class="empty">Nothing matches.</div></td></tr></tbody>';
   $("a_count").textContent=rows.length?"showing "+Math.min(ASHOW,rows.length)+" of "+rows.length+" rows":"";$("a_more").hidden=rows.length<=ASHOW;geo();
 }
+var net=function(c){return (c.event_coded||0)-(c.event_deleted||0)}; // coded minus deleted
 function drawUse(){
   var f={},v={};DATA.usage.forEach(function(u){var k=(u.app_version||"?")+" · "+os(u.os);v[k]=(v[k]||0)+1;Object.keys(u.counts||{}).forEach(function(n){if(n!=="active_minute"){var name=FEAT[n]||(PAGES[n]?PAGES[n]+" screen":words(n));f[name]=(f[name]||0)+u.counts[n]}})});
   bars("features",f,"No usage data yet.");donut("versions",v);
   var rows=DATA.licenses.map(function(l){return {l:l,u:use(l.key)}}).filter(function(x){return x.u.last}).sort(function(a,b){return b.u.mins-a.u.mins});
-  table("ulic",["Holder","Time in use","Events coded","Videos","Sensor imports","Last used","Version"],rows.map(function(x){return {id:x.l.id,cells:[esc(who(x.l)),span(x.u.mins),x.u.f.event_coded||0,x.u.f.video_upload||0,x.u.f.sensor_import||0,date(x.u.last),esc(x.u.ver)]}}),"No usage data yet.");
+  table("ulic",["Holder","Time in use","Events coded","Net events","Videos","Sensor imports","Last used","Version"],rows.map(function(x){return {id:x.l.id,cells:[esc(who(x.l)),span(x.u.mins),x.u.f.event_coded||0,net(x.u.f),x.u.f.video_upload||0,x.u.f.sensor_import||0,date(x.u.last),esc(x.u.ver)]}}),"No usage data yet.");
 }
 // Place a download came from, filled in by geo() from its IP address. City level at best.
 var placeCell=function(ip){return ip?'<span class="geo" data-ip="'+esc(ip)+'">'+esc(PLACES[ip]||"")+"</span><small>"+esc(ip)+"</small>":"—"};
@@ -385,6 +386,7 @@ function useView(l){
   if(!use(l.key).last)return '<section class="card"><div class="empty">No usage received from this licence yet.<br>It arrives with the app\'s licence check, at launch and every 3 hours.</div></section>';
   return '<div class="chips" id="d_range"></div><div class="stats four" id="d_tiles"></div>'+
     '<section class="card"><h2>Time in use <em>minutes per day</em></h2><div id="d_chart"></div></section>'+
+    '<section class="card"><h2>Events coded per day <em>coded and deleted</em></h2><div id="d_events"></div></section>'+
     '<div class="cols"><section class="card"><h2>Work done</h2><div id="d_work"></div></section><section class="card"><h2>Screens opened</h2><div id="d_screens"></div></section></div>'+
     '<section class="card"><h2>Busiest weekdays <em>minutes</em></h2><div id="d_week"></div></section>'+
     '<section class="card"><h2>Day by day <em>newest first</em></h2><table id="d_days"></table><p class="muted" id="d_never"></p></section>';
@@ -396,9 +398,14 @@ function useDetail(l){ // fills what useView leaves empty, for the chosen range
   var change="total";
   if(DRANGE<90){var before=addUp(byDay,days(DRANGE*2).slice(0,DRANGE)).active_minute||0;
     change=!before?"nothing in the "+DRANGE+" days before":mins===before?"same as the "+DRANGE+" days before":(mins>before?"▲ up":"▼ down")+" from "+span(before)+" the "+DRANGE+" days before"}
-  $("d_tiles").innerHTML=[["Time in use",span(mins),change,"#1f9a9a"],["Days used",used.length,"out of "+DRANGE,"#2f6fdb"],["Average per day used",span(used.length?Math.round(mins/used.length):0),use(l.key).ver,"#7a5cd0"],["Events coded",events,mins&&events?Math.round(events/mins*60)+" per hour in use":"none yet","#d98a00"]]
+  $("d_tiles").innerHTML=[["Time in use",span(mins),change,"#1f9a9a"],["Days used",used.length,"out of "+DRANGE,"#2f6fdb"],["Average per day used",span(used.length?Math.round(mins/used.length):0),use(l.key).ver,"#7a5cd0"],["Net events",net(t),events||t.event_deleted?events+" coded, "+(t.event_deleted||0)+" deleted"+(mins&&events?" · "+Math.round(events/mins*60)+" per hour":""):"none yet","#d98a00"]]
     .map(function(c){return '<div class="stat" style="--c:'+c[3]+'"><span>'+c[0]+"</span><b>"+esc(c[1])+"</b><small>"+esc(c[2])+"</small></div>"}).join("");
   chart("d_chart",m,[{v:m.map(function(k){return (byDay[k]||{}).active_minute||0}),c:"#1f9a9a",n:"min"}],span);
+  draw("d_events",170,m.some(function(k){var c=byDay[k]||{};return c.event_coded||c.event_deleted}),"No events coded in these days.",{type:"bar",
+    data:{labels:m.map(function(k){return new Date(k).toLocaleDateString(undefined,{day:"numeric",month:"short",timeZone:"UTC"})}),datasets:[{label:"Coded",data:m.map(function(k){return (byDay[k]||{}).event_coded||0}),backgroundColor:"#d98a00",borderRadius:3,maxBarThickness:22},
+      {label:"Deleted",data:m.map(function(k){return (byDay[k]||{}).event_deleted||0}),backgroundColor:"#e6a7a1",borderRadius:3,maxBarThickness:22}]},
+    options:{plugins:{legend:{display:true,position:"bottom",labels:{boxWidth:10}},tooltip:{callbacks:{footer:function(i){var c=byDay[m[i[0].dataIndex]]||{};return "Net "+net(c)}}}},
+      scales:{x:{grid:{display:false},ticks:{maxTicksLimit:8,maxRotation:0}},y:{beginAtZero:true,border:{display:false},grid:{color:"#eef1f8"},ticks:{precision:0,maxTicksLimit:4}}}}});
   var pick=function(names){var o={};Object.keys(names).forEach(function(k){if(t[k])o[names[k]]=t[k]});return o};
   bars("d_work",pick(FEAT),"Nothing in these days.");donut("d_screens",pick(PAGES),"None in these days.");
   var names=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],week=names.map(function(){return 0});
